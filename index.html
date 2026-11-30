@@ -129,7 +129,7 @@
             <div id="actionMenu" class="hidden absolute right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-slate-800 shadow-2xl border border-slate-200 dark:border-slate-700 py-2 z-50">
               <button onclick="openSapImportModal()" class="w-full text-left px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2.5">
                 <i class="fa-solid fa-file-excel text-emerald-500 w-4"></i>
-                <span>Importeer SAP Orders + Taken (.xlsx)</span>
+                <span>Importeer SAP IW37N Sheet (.xlsx)</span>
               </button>
               <button onclick="openCalendarsModal()" class="w-full text-left px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2.5">
                 <i class="fa-solid fa-calendar-week text-amber-500 w-4"></i>
@@ -480,7 +480,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 rounded-2xl px-4 py-3 border border-slate-200 dark:border-slate-800 shadow-sm text-xs">
         <span class="font-bold text-slate-700 dark:text-slate-200">
           <i class="fa-solid fa-folder-tree text-amber-500 mr-1.5"></i>
-          Hoofdorders (kolom C in <em>orders.XLSX</em>) met gekoppelde activiteiten (kolom B in <em>taken.XLSX</em>)
+          Hoofdorders (Kolom A &amp; B) met gekoppelde subtaken/activiteiten (Kolom C) vanuit SAP IW37N
         </span>
         <div class="flex items-center gap-2">
           <button onclick="setAllOrdersExpanded(true)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold">Alles uitklappen</button>
@@ -516,7 +516,7 @@
 
   </main>
 
-  <!-- MODAL: SAP ORDERS + TAKEN IMPORTEREN -->
+  <!-- MODAL: SAP IW37N ENKEL DOCUMENT IMPORTEREN -->
   <div id="sapImportModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
       <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
@@ -525,8 +525,8 @@
             <i class="fa-solid fa-file-excel text-sm"></i>
           </div>
           <div>
-            <h3 class="text-base font-extrabold text-slate-900 dark:text-white">SAP Orders &amp; Taken Importeren</h3>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">Koppelt orders (kolom C: Order) aan subtaken/activiteiten (kolom B: Order)</p>
+            <h3 class="text-base font-extrabold text-slate-900 dark:text-white">SAP Spreadsheet Importeren (IW37N)</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">1 gecombineerd bestand: Kolom A = Order • Kolom B = Orderomschrijving • Kolom C = Taakomschrijving</p>
           </div>
         </div>
         <button onclick="closeSapImportModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-800 transition-colors">
@@ -535,49 +535,74 @@
       </div>
 
       <div class="p-6 space-y-5">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100">1. Document Orders (.xlsx)</span>
-              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">Kol. C = Order</span>
+        <!-- Enkele Drag & Drop / Bestandskiezer Zone -->
+        <div id="sapSingleDropzone"
+             ondragover="handleSapDragOver(event)"
+             ondragleave="handleSapDragLeave(event)"
+             ondrop="handleSapDrop(event)"
+             class="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-emerald-500 transition-all space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                <i class="fa-solid fa-cloud-arrow-up text-base"></i>
+              </div>
+              <div>
+                <div class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">Upload SAP IW37N Spreadsheet (.xlsx, .xls of .csv)</div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400">Sleep je bestand hierheen of kies het via de knop hieronder</div>
+              </div>
             </div>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">Hoofdomschrijving, Basisstarttermijn, Functieplaats, Melding &amp; Revisie.</p>
-            <input type="file" id="sapOrdersFileInput" accept=".xlsx,.xls,.csv" onchange="handleSapFileSelected()" class="block w-full text-xs text-slate-600 dark:text-slate-300 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 cursor-pointer">
-            <div id="sapOrdersStatus" class="text-[11px] font-mono text-slate-500 dark:text-slate-400">Nog geen bestand gekozen</div>
           </div>
 
-          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100">2. Document Taken (.xlsx)</span>
-              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">Kol. B = Order</span>
-            </div>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">Subtaken/activiteiten (Activiteit, Werkplek, Omschrijving operatie) per order.</p>
-            <input type="file" id="sapTakenFileInput" accept=".xlsx,.xls,.csv" onchange="handleSapFileSelected()" class="block w-full text-xs text-slate-600 dark:text-slate-300 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-600 file:text-white hover:file:bg-emerald-500 cursor-pointer">
-            <div id="sapTakenStatus" class="text-[11px] font-mono text-slate-500 dark:text-slate-400">Nog geen bestand gekozen</div>
+          <!-- Verwachte kolommapping badges -->
+          <div class="flex flex-wrap items-center gap-1.5 pt-1">
+            <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25">Kolom A = Ordernummer</span>
+            <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">Kolom B = Omschrijving Order</span>
+            <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">Kolom C = Omschrijving Taak</span>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-200/70 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300">+ Auto: Activiteit, Functieplaats, Werkplek, Werk &amp; Startdatum</span>
+          </div>
+
+          <div class="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <input type="file" id="sapSingleFileInput" accept=".xlsx,.xls,.csv" onchange="handleSapFileSelected()" class="block w-full sm:w-auto text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-600 file:text-white hover:file:bg-emerald-500 cursor-pointer">
+            <div id="sapSingleFileStatus" class="text-[11px] font-mono text-slate-500 dark:text-slate-400 shrink-0">Nog geen bestand gekozen</div>
           </div>
         </div>
 
+        <!-- Import-instellingen -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/60">
-          <div>
-            <label for="sapDefaultDuration" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Standaard duur per activiteit (uren)</label>
-            <input type="number" id="sapDefaultDuration" min="1" max="240" value="4" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-xs font-bold outline-none">
-            <p class="text-[10px] text-slate-400 mt-1">Gebruikt wanneer de SAP-export geen aparte urenkolom bevat.</p>
+          <div class="space-y-3">
+            <div>
+              <label for="sapDefaultDuration" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Standaard duur indien 'Werk' = 0 (uren)</label>
+              <input type="number" id="sapDefaultDuration" min="1" max="240" value="4" onchange="updateSapPreviewBox()" class="w-full h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-xs font-bold outline-none">
+            </div>
+            <div>
+              <label for="sapImportModeSelect" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Importmethode</label>
+              <select id="sapImportModeSelect" class="clean-select w-full h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold outline-none cursor-pointer">
+                <option value="replace" selected>Vervang huidige planning door dit bestand</option>
+                <option value="append">Voeg nieuwe orders toe aan huidige planning</option>
+              </select>
+            </div>
           </div>
-          <div class="space-y-2.5 pt-1">
+
+          <div class="space-y-2.5 pt-0.5 flex flex-col justify-center">
+            <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
+              <input type="checkbox" id="sapUseWorkHoursCheckbox" checked onchange="updateSapPreviewBox()" class="rounded text-indigo-600">
+              <span>Gebruik uren uit kolom <em>Werk</em> (indien &gt; 0 uur)</span>
+            </label>
             <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
               <input type="checkbox" id="sapChainActivitiesCheckbox" checked class="rounded text-indigo-600">
-              <span>Koppel activiteiten per order opeenvolgend (keten)</span>
+              <span>Koppel subtaken per order opeenvolgend (keten)</span>
             </label>
             <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
               <input type="checkbox" id="sapUseBasisDateCheckbox" checked class="rounded text-indigo-600">
-              <span>Gebruik Basisstarttermijn uit orders als startdatum</span>
+              <span>Gebruik <em>Basisstarttermijn</em> als startdatum</span>
             </label>
           </div>
         </div>
 
+        <!-- Voorvertoning van gekoppelde orders en taken -->
         <div id="sapPreviewBox" class="hidden p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/35 border border-indigo-200 dark:border-indigo-800/60 text-xs">
-          <div class="font-bold text-indigo-900 dark:text-indigo-200 mb-1">Koppelingsvoorvertoning</div>
-          <div id="sapPreviewText" class="text-indigo-800 dark:text-indigo-300 space-y-0.5"></div>
+          <div class="font-bold text-indigo-900 dark:text-indigo-200 mb-1">Voorvertoning ingelezen IW37N-bestand</div>
+          <div id="sapPreviewText" class="text-indigo-800 dark:text-indigo-300 space-y-1"></div>
         </div>
 
         <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2.5">
@@ -837,7 +862,7 @@
         <i class="fa-solid fa-rotate-left text-xl"></i>
       </div>
       <h3 class="text-base font-extrabold text-slate-900 dark:text-white">SAP demo-data herstellen?</h3>
-      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Huidige taken en wijzigingen worden vervangen door de 15 SAP-orders en 62 activiteiten uit je voorbeeldbestanden.</p>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Huidige taken en wijzigingen worden vervangen door de 15 SAP-orders en 71 subtaken uit het IW37N-voorbeeldbestand.</p>
       <div class="flex items-center gap-3 mt-6">
         <button onclick="closeResetModal()" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300">Annuleren</button>
         <button onclick="executeResetDemo()" class="flex-1 py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-xs font-bold text-white">Herstellen</button>
@@ -854,7 +879,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'sto_control_sap_tasks_v2';
+    const STORAGE_KEY = 'sto_control_sap_tasks_v3';
     const CALENDARS_KEY = 'sto_control_contractor_calendars_v1';
     const THEME_KEY = 'sto_control_theme';
     const MIN_DAYS = 7;
@@ -874,8 +899,7 @@
     let selectWholeOrderMode = true;
     let lastSelectedRowIndex = null;
 
-    let parsedSapOrdersRows = [];
-    let parsedSapTakenRows = [];
+    let parsedSapCombinedRows = [];
 
     let timelineOriginMs = Date.UTC(2026, 3, 14, 0, 0, 0);
 
@@ -904,7 +928,7 @@
       return { daysPerWeek: 5, hoursPerDay: 8, startHour: 7 };
     }
 
-    const SAP_SEED_ORDERS = [{"orderNumber": "4015777", "verantwWerkplek": "MTD", "melding": "10004804", "ordersoort": "ZPM1", "basisStart": "2026-04-14", "description": "Terugslagklepjes reiduverzending defect", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1ETG95 AA960", "sorteerveld": "115CAA1", "ptwStatus": "Wacht op LOTO/Veiligstellen", "activities": [{"actNumber": 10, "werkplek": "OPR", "name": "LOTO BUITENBEDRIJFSTELLING LUCHTLDG", "duration": 2}, {"actNumber": 20, "werkplek": "EXT", "name": "VERVANGEN 5x TERUGSLAGKLEPPEN VERZENDVAT", "duration": 4}, {"actNumber": 30, "werkplek": "GEN", "name": "CONTROLE MONTAGE & WERKING VAN DE TSK'S", "duration": 2}, {"actNumber": 40, "werkplek": "OPR", "name": "LOTO INBEDRIJFSTELLING LUCHTLDG", "duration": 2}]}, {"orderNumber": "4016384", "verantwWerkplek": "ETD", "melding": "10005672", "ordersoort": "ZPM1", "basisStart": "2026-07-04", "description": "Afwijking vuurhaarddruk CP002", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HBK10 CP002", "sorteerveld": "112BAA1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "ETD", "name": "Afwijking vuurhaarddruk CP002", "duration": 4}]}, {"orderNumber": "4016406", "verantwWerkplek": "EXT", "melding": "10005750", "ordersoort": "ZPM1", "basisStart": "2026-07-12", "description": "Oliepeil ID fan lijn 1", "prioriteit": 2, "revisie": "26TS-002", "functieplaats": "NL01 1HNC10 AN001", "sorteerveld": "114AAC1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "EXT", "name": "Oliepeil ID fan lijn 1", "duration": 4}, {"actNumber": 20, "werkplek": "EXT", "name": "VanMeer OR11261781 - Ondersteuning", "duration": 4}, {"actNumber": 30, "werkplek": "EXT", "name": "extra info, van meer navragen", "duration": 4}]}, {"orderNumber": "4016490", "verantwWerkplek": "EXT", "melding": "10005817", "ordersoort": "ZPM1", "basisStart": "2026-07-18", "description": "HD Bypass afsluiter luvo laat door", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1LBG20 AA030", "sorteerveld": "112AAF1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "EXT", "name": "HD Bypass afsluiter luvo laat door", "duration": 4}]}, {"orderNumber": "4016522", "verantwWerkplek": "MTD", "melding": "10005874", "ordersoort": "ZPM1", "basisStart": "2026-07-24", "description": "Rooster 21 L1 muurvast", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HHX21", "sorteerveld": "112AAD1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 20, "werkplek": "MTD", "name": "OPENEN LUIK 21", "duration": 2}, {"actNumber": 30, "werkplek": "MTD", "name": "AANBRENGEN VLOERPLAAT", "duration": 4}, {"actNumber": 40, "werkplek": "MTD", "name": "SCHOONMAKEN HOPPER 21", "duration": 4}, {"actNumber": 50, "werkplek": "MTD", "name": "INSPECTIE ROOSTERWAGEN", "duration": 2}, {"actNumber": 60, "werkplek": "MTD", "name": "HERSTELLEN ROOSTER 21", "duration": 6}, {"actNumber": 65, "werkplek": "MTD", "name": "VERVANGEN ROOSTER CILINDERS", "duration": 4}, {"actNumber": 70, "werkplek": "MTD", "name": "AFNAME WERKZAAMHEDEN", "duration": 2}, {"actNumber": 80, "werkplek": "MTD", "name": "VERWIJDEREN VLOERPLAAT", "duration": 4}, {"actNumber": 90, "werkplek": "MTD", "name": "SLUITEN LUIK 21", "duration": 2}]}, {"orderNumber": "4016545", "verantwWerkplek": "EXT", "melding": "10005951", "ordersoort": "ZPM1", "basisStart": "2026-07-29", "description": "Beide afsluiters drain SH3 laten door", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HAN54 AA710", "sorteerveld": "112BAA1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "EXT", "name": "Beide afsluiters drain SH3 laten door", "duration": 4}]}, {"orderNumber": "4016588", "verantwWerkplek": "MTD", "melding": "10005987", "ordersoort": "ZPM1", "basisStart": "2026-08-06", "description": "kettingtransporteur 2/3 trek as lekkage", "prioriteit": 1, "revisie": "26TS-002", "functieplaats": "NL01 1ETG01 AF001", "sorteerveld": "115CAA1", "ptwStatus": "Wacht op LOTO/Veiligstellen", "activities": [{"actNumber": 20, "werkplek": "MTD", "name": "VEILIGSTELLEN TRANSPORTEUR 2e/3e TREK", "duration": 2}, {"actNumber": 30, "werkplek": "MTD", "name": "SLUITEN SCHUIFAFSLUITER", "duration": 4}, {"actNumber": 40, "werkplek": "MTD", "name": "OPENEN TRANSPORTEUR 2e/3e TREK", "duration": 4}, {"actNumber": 50, "werkplek": "MTD", "name": "LEEGZUIGEN TRANSPORTEUR 2e/3e TREK", "duration": 4}, {"actNumber": 55, "werkplek": "MTD", "name": "KETTINGVERVANGEN 2e/3e trek", "duration": 6}, {"actNumber": 60, "werkplek": "MTD", "name": "KETTINGTRANSPORTEUR 2e/3e TREK HERSTELLE", "duration": 4}, {"actNumber": 70, "werkplek": "MTD", "name": "AFNAME WERKZAAMHEDEN", "duration": 2}, {"actNumber": 80, "werkplek": "MTD", "name": "SLUITEN TRANSPORTEUR 2e/3e TREK", "duration": 4}]}, {"orderNumber": "4016594", "verantwWerkplek": "MTD", "melding": "10005988", "ordersoort": "ZPM1", "basisStart": "2026-08-07", "description": "L1Pakking v/d vuurhaard deur controleren", "prioriteit": 2, "revisie": "26TS-002", "functieplaats": "NL01 1HBK", "sorteerveld": "112BAA1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "MTD", "name": "L1Pakking v/d vuurhaard deur controleren", "duration": 2}]}, {"orderNumber": "4016668", "verantwWerkplek": "MTD", "melding": "10006117", "ordersoort": "ZPM1", "basisStart": "2026-08-20", "description": "Hydrauliek lekkage rooster 21 rechts", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HHX21 AE002", "sorteerveld": "112AAD1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "MTD", "name": "Hydrauliek lekkage rooster 21 rechts", "duration": 4}, {"actNumber": 20, "werkplek": "MTD", "name": "zie WO4016522", "duration": 4}]}, {"orderNumber": "4016676", "verantwWerkplek": "MTD", "melding": "10006123", "ordersoort": "ZPM1", "basisStart": "2026-08-21", "description": "deur vergrendeling GDS L1 repareren", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HDA10 AT001", "sorteerveld": "112AAQ1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "MTD", "name": "deur vergrendeling GDS L1 repareren", "duration": 4}]}, {"orderNumber": "4016743", "verantwWerkplek": "MTD", "melding": "10006247", "ordersoort": "ZPM1", "basisStart": "2026-09-01", "description": "Scheur onder kettingtrans 2/3trek L1", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1ETG01 AF001", "sorteerveld": "115CAA1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "MTD", "name": "Scheur onder kettingtrans 2/3trek L1", "duration": 4}]}, {"orderNumber": "4016753", "verantwWerkplek": "EXT", "melding": "10006213", "ordersoort": "ZPM1", "basisStart": "2026-10-02", "description": "UIt bedrijf name ketel 1", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HBK10", "sorteerveld": "112BAA1", "ptwStatus": "Wacht op LOTO/Veiligstellen", "activities": [{"actNumber": 10, "werkplek": "OPR", "name": "Laatste hap afval", "duration": 4}, {"actNumber": 20, "werkplek": "OPR", "name": "Rooster leeg branden", "duration": 4}, {"actNumber": 30, "werkplek": "OPR", "name": "afkoelen ketel <400°C", "duration": 8}, {"actNumber": 40, "werkplek": "OPR", "name": "Branders uit", "duration": 4}, {"actNumber": 50, "werkplek": "OPR", "name": "Afkoelen ketel <50°C", "duration": 8}, {"actNumber": 60, "werkplek": "EXT", "name": "Offline EXPLOSIEFreinigen", "duration": 6}, {"actNumber": 70, "werkplek": "OPR", "name": "Rooster in LOTOC", "duration": 2}, {"actNumber": 75, "werkplek": "EXT", "name": "Veiligheidsreiniging", "duration": 4}, {"actNumber": 80, "werkplek": "OPR", "name": "Rooster uit LOTOC", "duration": 2}, {"actNumber": 90, "werkplek": "OPR", "name": "Rooster leeg draaien", "duration": 4}, {"actNumber": 100, "werkplek": "EXT", "name": "Rooster in LOTOC", "duration": 2}, {"actNumber": 110, "werkplek": "EXT", "name": "Veiligheidssteiger en brug plaatsen", "duration": 6}, {"actNumber": 120, "werkplek": "EXT", "name": "Rooster vegen", "duration": 4}, {"actNumber": 130, "werkplek": "EXT", "name": "Ketel veilig beteren", "duration": 4}]}, {"orderNumber": "4016850", "verantwWerkplek": "ETD", "melding": "10006392", "ordersoort": "ZPM1", "basisStart": "2026-09-18", "description": "luchtlekkage rws2 klep 2", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HCC11 AA400", "sorteerveld": "112BAL1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "ETD", "name": "PRE-STOP Materiaal gereed zetten/maken", "duration": 4}, {"actNumber": 30, "werkplek": "ETD", "name": "Klep brengen naar de 8e etage", "duration": 4}, {"actNumber": 40, "werkplek": "ETD", "name": "Klep vervangen", "duration": 4}]}, {"orderNumber": "4017220", "verantwWerkplek": "EXT", "melding": "10006901", "ordersoort": "ZPM1", "basisStart": "2026-11-10", "description": "Voedingswater afsluiter lekt langs spind", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1LAB40 AA035", "sorteerveld": "112BAA1", "ptwStatus": "Wacht op LOTO/Veiligstellen", "activities": [{"actNumber": 10, "werkplek": "OPR", "name": "LOTO BUITENBEDRIJFSTELLING 1LAB40 AA035", "duration": 2}, {"actNumber": 20, "werkplek": "EXT", "name": "STEIGER MET HIJSBALK PLAATSEN LAB40AA035", "duration": 6}, {"actNumber": 30, "werkplek": "EXT", "name": "ISOLATIE VERWIJDEREN BIJ 1LAB40 AA035", "duration": 4}, {"actNumber": 40, "werkplek": "EXT", "name": "DVS - DEMONTAGE KOP/SPINDEL 1LAB40 AA035", "duration": 4}, {"actNumber": 50, "werkplek": "EXT", "name": "DVS - REVISIE SPINDEL/KOP 1LAB40 AA035", "duration": 6}, {"actNumber": 60, "werkplek": "EXT", "name": "DVS - MONTAGE SPINDEL/KOP 1LAB40 AA035", "duration": 4}, {"actNumber": 70, "werkplek": "GEN", "name": "AFNAME MONTAGE 1LAB40 AA035", "duration": 2}, {"actNumber": 80, "werkplek": "EXT", "name": "ISOLATIE MONTEREN 1LAB40 AA035", "duration": 4}, {"actNumber": 90, "werkplek": "EXT", "name": "STEIGER VERWIJDEREN 1LAB40 AA035", "duration": 6}, {"actNumber": 100, "werkplek": "OPR", "name": "LOTO INBEDRIJFSTELLING 1LAB40 AA035", "duration": 2}]}, {"orderNumber": "4017318", "verantwWerkplek": "MTD", "melding": "10007052", "ordersoort": "ZPM1", "basisStart": "2026-11-24", "description": "Lekkage thv redler 83 op de ontslakker", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HDA10 AF001", "sorteerveld": "112AAQ1", "ptwStatus": "Wacht op LOTO/Veiligstellen", "activities": [{"actNumber": 10, "werkplek": "MTD", "name": "LOTO REDLER 83", "duration": 2}, {"actNumber": 20, "werkplek": "MTD", "name": "DRAINEN REDLER 83", "duration": 4}, {"actNumber": 30, "werkplek": "MTD", "name": "INSPCTIE/ONDERHOUD REDLER 83", "duration": 2}]}];
+    const SAP_SEED_ORDERS = [{"orderNumber": "4015777", "verantwWerkplek": "MTD", "melding": "", "gebruikersstatus": "AREC", "ordersoort": "ZPM1", "basisStart": "2026-04-14", "description": "Terugslagklepjes reiduverzending defect", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1ETG95 AA960", "sorteerveld": "115CAA1", "ptwStatus": "Wacht op LOTO/Veiligstellen", "activities": [{"actNumber": 10, "werkplek": "OPR", "name": "LOTO BUITENBEDRIJFSTELLING LUCHTLDG", "duration": 2}, {"actNumber": 20, "werkplek": "EXT", "name": "VERVANGEN 5x TERUGSLAGKLEPPEN VERZENDVAT", "duration": 4}, {"actNumber": 30, "werkplek": "GEN", "name": "CONTROLE MONTAGE & WERKING VAN DE TSK'S", "duration": 2}, {"actNumber": 40, "werkplek": "OPR", "name": "LOTO INBEDRIJFSTELLING LUCHTLDG", "duration": 2}]}, {"orderNumber": "4016384", "verantwWerkplek": "ETD", "melding": "", "gebruikersstatus": "NEW", "ordersoort": "ZPM1", "basisStart": "2026-07-04", "description": "Afwijking vuurhaarddruk CP002", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HBK10 CP002", "sorteerveld": "112BAA1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "ETD", "name": "Afwijking vuurhaarddruk CP002", "duration": 4}]}, {"orderNumber": "4016406", "verantwWerkplek": "EXT", "melding": "", "gebruikersstatus": "NEW", "ordersoort": "ZPM1", "basisStart": "2026-07-12", "description": "Oliepeil ID fan lijn 1", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HNC10 AN001", "sorteerveld": "114AAC1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "EXT", "name": "Oliepeil ID fan lijn 1", "duration": 4}, {"actNumber": 20, "werkplek": "EXT", "name": "VanMeer OR11261781 - Ondersteuning", "duration": 4}, {"actNumber": 30, "werkplek": "EXT", "name": "extra info, van meer navragen", "duration": 4}]}, {"orderNumber": "4016490", "verantwWerkplek": "EXT", "melding": "", "gebruikersstatus": "NEW", "ordersoort": "ZPM1", "basisStart": "2026-07-18", "description": "HD Bypass afsluiter luvo laat door", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1LBG20 AA030", "sorteerveld": "112AAF1", "ptwStatus": "Wacht op LOTO/Veiligstellen", "activities": [{"actNumber": 10, "werkplek": "EXT", "name": "LOTO BUITENBEDRIJFSTELLING 1LBG20 AA030", "duration": 2}, {"actNumber": 20, "werkplek": "EXT", "name": "ISOLATIE VERWIJDEREN 1LBG20 AA030", "duration": 4}, {"actNumber": 30, "werkplek": "EXT", "name": "DVS - DEMONTAGE 1LBG20 AA030 TBV REVISIE", "duration": 6}, {"actNumber": 50, "werkplek": "EXT", "name": "DVS - REVISIE 1LBG20 AA030", "duration": 6}, {"actNumber": 60, "werkplek": "EXT", "name": "DVS - MONTAGE 1LBG20 AA030 NA REVISIE", "duration": 6}, {"actNumber": 70, "werkplek": "EXT", "name": "ISOLATIE MONATGE 1LBG20 AA030", "duration": 4}, {"actNumber": 80, "werkplek": "EXT", "name": "LOTO INBEDRIJFSTELLING 1LBG20 AA030", "duration": 2}]}, {"orderNumber": "4016522", "verantwWerkplek": "MTD", "melding": "", "gebruikersstatus": "NEW", "ordersoort": "ZPM1", "basisStart": "2026-07-24", "description": "Rooster 21 L1 muurvast", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HHX21", "sorteerveld": "112AAD1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 20, "werkplek": "MTD", "name": "OPENEN LUIK 21", "duration": 2}, {"actNumber": 30, "werkplek": "MTD", "name": "AANBRENGEN VLOERPLAAT", "duration": 4}, {"actNumber": 40, "werkplek": "MTD", "name": "SCHOONMAKEN HOPPER 21", "duration": 4}, {"actNumber": 50, "werkplek": "MTD", "name": "INSPECTIE ROOSTERWAGEN", "duration": 2}, {"actNumber": 60, "werkplek": "MTD", "name": "HERSTELLEN ROOSTER 21", "duration": 6}, {"actNumber": 65, "werkplek": "MTD", "name": "VERVANGEN ROOSTER CILINDERS", "duration": 4}, {"actNumber": 70, "werkplek": "MTD", "name": "AFNAME WERKZAAMHEDEN", "duration": 2}, {"actNumber": 80, "werkplek": "MTD", "name": "VERWIJDEREN VLOERPLAAT", "duration": 4}, {"actNumber": 90, "werkplek": "MTD", "name": "SLUITEN LUIK 21", "duration": 2}]}, {"orderNumber": "4016545", "verantwWerkplek": "EXT", "melding": "", "gebruikersstatus": "NEW", "ordersoort": "ZPM1", "basisStart": "2026-07-29", "description": "Beide afsluiters drain SH3 laten door", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HAN54 AA710", "sorteerveld": "112BAA1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "EXT", "name": "DRAINEN SH3", "duration": 4}, {"actNumber": 20, "werkplek": "EXT", "name": "DEMONTAGE SAFETY GAAS", "duration": 4}, {"actNumber": 30, "werkplek": "EXT", "name": "ONDERHOUD 1HAN54AA710 + 720", "duration": 4}, {"actNumber": 40, "werkplek": "EXT", "name": "MONTAGE SAFETY GAAS", "duration": 4}]}, {"orderNumber": "4016588", "verantwWerkplek": "MTD", "melding": "", "gebruikersstatus": "NEW", "ordersoort": "ZPM1", "basisStart": "2026-08-06", "description": "kettingtransporteur 2/3 trek as lekkage", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1ETG01 AF001", "sorteerveld": "115CAA1", "ptwStatus": "Wacht op LOTO/Veiligstellen", "activities": [{"actNumber": 20, "werkplek": "MTD", "name": "VEILIGSTELLEN TRANSPORTEUR 2e/3e TREK", "duration": 2}, {"actNumber": 30, "werkplek": "MTD", "name": "SLUITEN SCHUIFAFSLUITER", "duration": 4}, {"actNumber": 40, "werkplek": "MTD", "name": "OPENEN TRANSPORTEUR 2e/3e TREK", "duration": 4}, {"actNumber": 50, "werkplek": "MTD", "name": "LEEGZUIGEN TRANSPORTEUR 2e/3e TREK", "duration": 4}, {"actNumber": 55, "werkplek": "MTD", "name": "KETTINGVERVANGEN 2e/3e trek", "duration": 6}, {"actNumber": 60, "werkplek": "MTD", "name": "KETTINGTRANSPORTEUR 2e/3e TREK HERSTELLE", "duration": 4}, {"actNumber": 70, "werkplek": "MTD", "name": "AFNAME WERKZAAMHEDEN", "duration": 2}, {"actNumber": 80, "werkplek": "MTD", "name": "SLUITEN TRANSPORTEUR 2e/3e TREK", "duration": 4}]}, {"orderNumber": "4016594", "verantwWerkplek": "MTD", "melding": "", "gebruikersstatus": "NEW", "ordersoort": "ZPM1", "basisStart": "2026-08-07", "description": "L1Pakking v/d vuurhaard deur controleren", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HBK", "sorteerveld": "112BAA1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "MTD", "name": "L1Pakking v/d vuurhaard deur controleren", "duration": 2}]}, {"orderNumber": "4016668", "verantwWerkplek": "MTD", "melding": "", "gebruikersstatus": "PREP", "ordersoort": "ZPM1", "basisStart": "2026-08-20", "description": "Hydrauliek lekkage rooster 21 rechts", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HHX21 AE002", "sorteerveld": "112AAD1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "MTD", "name": "Hydrauliek lekkage rooster 21 rechts", "duration": 4}, {"actNumber": 20, "werkplek": "MTD", "name": "zie WO4016522", "duration": 4}]}, {"orderNumber": "4016676", "verantwWerkplek": "MTD", "melding": "", "gebruikersstatus": "PREP", "ordersoort": "ZPM1", "basisStart": "2026-08-21", "description": "deur vergrendeling GDS L1 repareren", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HDA10 AT001", "sorteerveld": "112AAQ1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "MTD", "name": "deur vergrendeling GDS L1 repareren", "duration": 4}]}, {"orderNumber": "4016743", "verantwWerkplek": "MTD", "melding": "", "gebruikersstatus": "PREP", "ordersoort": "ZPM1", "basisStart": "2026-09-01", "description": "Scheur onder kettingtrans 2/3trek L1", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1ETG01 AF001", "sorteerveld": "115CAA1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "MTD", "name": "Scheur onder kettingtrans 2/3trek L1", "duration": 4}]}, {"orderNumber": "4016850", "verantwWerkplek": "ETD", "melding": "", "gebruikersstatus": "PREP", "ordersoort": "ZPM1", "basisStart": "2026-09-18", "description": "luchtlekkage rws2 klep 2", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HCC11 AA400", "sorteerveld": "112BAL1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "ETD", "name": "PRE-STOP Materiaal gereed zetten/maken", "duration": 4}, {"actNumber": 30, "werkplek": "ETD", "name": "Klep brengen naar de 8e etage", "duration": 4}, {"actNumber": 40, "werkplek": "ETD", "name": "Klep vervangen", "duration": 4}]}, {"orderNumber": "4016753", "verantwWerkplek": "EXT", "melding": "", "gebruikersstatus": "RFEX", "ordersoort": "ZPM1", "basisStart": "2026-10-02", "description": "UIt bedrijf name ketel 1", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HBK10", "sorteerveld": "112BAA1", "ptwStatus": "Wacht op LOTO/Veiligstellen", "activities": [{"actNumber": 10, "werkplek": "OPR", "name": "Laatste hap afval", "duration": 2}, {"actNumber": 20, "werkplek": "OPR", "name": "Rooster leeg branden", "duration": 1}, {"actNumber": 30, "werkplek": "OPR", "name": "afkoelen ketel <400°C", "duration": 5}, {"actNumber": 40, "werkplek": "OPR", "name": "Branders uit", "duration": 1}, {"actNumber": 50, "werkplek": "OPR", "name": "Afkoelen ketel <50°C", "duration": 6}, {"actNumber": 60, "werkplek": "EXT", "name": "Offline EXPLOSIEFreinigen", "duration": 12}, {"actNumber": 70, "werkplek": "OPR", "name": "Rooster in LOTOC", "duration": 1}, {"actNumber": 75, "werkplek": "EXT", "name": "Veiligheidsreiniging", "duration": 10}, {"actNumber": 80, "werkplek": "OPR", "name": "Rooster uit LOTOC", "duration": 1}, {"actNumber": 90, "werkplek": "OPR", "name": "Rooster leeg draaien", "duration": 4}, {"actNumber": 100, "werkplek": "EXT", "name": "Rooster in LOTOC", "duration": 1}, {"actNumber": 110, "werkplek": "EXT", "name": "Veiligheidssteiger en brug plaatsen", "duration": 1}, {"actNumber": 120, "werkplek": "EXT", "name": "Rooster vegen", "duration": 3}, {"actNumber": 130, "werkplek": "EXT", "name": "Ketel veilig beteren", "duration": 1}]}, {"orderNumber": "4017220", "verantwWerkplek": "EXT", "melding": "", "gebruikersstatus": "PREP", "ordersoort": "ZPM1", "basisStart": "2026-11-10", "description": "Voedingswater afsluiter lekt langs spind", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1LAB40 AA035", "sorteerveld": "112BAA1", "ptwStatus": "Wacht op LOTO/Veiligstellen", "activities": [{"actNumber": 10, "werkplek": "OPR", "name": "LOTO BUITENBEDRIJFSTELLING 1LAB40 AA035", "duration": 2}, {"actNumber": 20, "werkplek": "EXT", "name": "STEIGER MET HIJSBALK PLAATSEN LAB40AA035", "duration": 6}, {"actNumber": 30, "werkplek": "EXT", "name": "ISOLATIE VERWIJDEREN BIJ 1LAB40 AA035", "duration": 4}, {"actNumber": 40, "werkplek": "EXT", "name": "DVS - DEMONTAGE KOP/SPINDEL 1LAB40 AA035", "duration": 4}, {"actNumber": 50, "werkplek": "EXT", "name": "DVS - REVISIE SPINDEL/KOP 1LAB40 AA035", "duration": 6}, {"actNumber": 60, "werkplek": "EXT", "name": "DVS - MONTAGE SPINDEL/KOP 1LAB40 AA035", "duration": 4}, {"actNumber": 70, "werkplek": "GEN", "name": "AFNAME MONTAGE 1LAB40 AA035", "duration": 2}, {"actNumber": 80, "werkplek": "EXT", "name": "ISOLATIE MONTEREN 1LAB40 AA035", "duration": 4}, {"actNumber": 90, "werkplek": "EXT", "name": "STEIGER VERWIJDEREN 1LAB40 AA035", "duration": 6}, {"actNumber": 100, "werkplek": "OPR", "name": "LOTO INBEDRIJFSTELLING 1LAB40 AA035", "duration": 2}]}, {"orderNumber": "4017318", "verantwWerkplek": "MTD", "melding": "", "gebruikersstatus": "PREP", "ordersoort": "ZPM1", "basisStart": "2026-11-24", "description": "Lekkage thv redler 83 op de ontslakker", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HDA10 AF001", "sorteerveld": "112AAQ1", "ptwStatus": "Wacht op LOTO/Veiligstellen", "activities": [{"actNumber": 10, "werkplek": "MTD", "name": "LOTO REDLER 83", "duration": 2}, {"actNumber": 20, "werkplek": "MTD", "name": "DRAINEN REDLER 83", "duration": 4}, {"actNumber": 30, "werkplek": "MTD", "name": "INSPCTIE/ONDERHOUD REDLER 83", "duration": 2}]}];
 
     function buildTasksFromSapSeed(seedOrders) {
       const built = [];
@@ -943,7 +967,7 @@
             ordersoort: ord.ordersoort || 'ZPM1',
             revisie: ord.revisie || '',
             sorteerveld: ord.sorteerveld || '',
-            ptwNumber: ord.melding ? `MLD-${ord.melding}` : `WO-${ord.orderNumber}`,
+            ptwNumber: ord.gebruikersstatus ? `${ord.gebruikersstatus}-${ord.orderNumber}` : (ord.melding ? `MLD-${ord.melding}` : `WO-${ord.orderNumber}`),
             ptwStatus: ord.ptwStatus || 'In aanvraag',
             name: act.name || ord.description,
             tag: ord.functieplaats || 'NL01',
@@ -1201,194 +1225,304 @@
       document.getElementById('sapImportModal').classList.add('hidden');
     }
 
-    function getCellByHeaderOrLetter(rowObj, headerNames, fallbackLetter) {
-      if (!rowObj || typeof rowObj !== 'object') return undefined;
-      for (const h of headerNames) {
-        if (Object.prototype.hasOwnProperty.call(rowObj, h) && rowObj[h] !== undefined && rowObj[h] !== null && String(rowObj[h]).trim() !== '') {
-          return rowObj[h];
-        }
-      }
-      if (fallbackLetter && Object.prototype.hasOwnProperty.call(rowObj, fallbackLetter)) {
-        return rowObj[fallbackLetter];
-      }
-      return undefined;
+    function handleSapDragOver(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      const dz = document.getElementById('sapSingleDropzone');
+      if (dz) dz.classList.add('border-emerald-500', 'bg-emerald-50/50', 'dark:bg-emerald-950/30');
     }
 
-    async function readSpreadsheetRows(file) {
+    function handleSapDragLeave(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      const dz = document.getElementById('sapSingleDropzone');
+      if (dz) dz.classList.remove('border-emerald-500', 'bg-emerald-50/50', 'dark:bg-emerald-950/30');
+    }
+
+    async function handleSapDrop(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      handleSapDragLeave(e);
+      const files = e.dataTransfer?.files;
+      if (files && files.length > 0) {
+        await loadSingleSapSpreadsheet(files[0]);
+      }
+    }
+
+    // Leest een enkele SAP IW37N spreadsheet in zonder rij-verschuiving:
+    // Kolom A (idx 0) = Ordernummer
+    // Kolom B (idx 1) = Omschrijving van de order
+    // Kolom C (idx 2) = Omschrijving van de taak/operatie
+    // Overige IW37N-kolommen (Activiteit, Functieplaats, Taakwerkplek, Werk, Basisstarttermijn, enz.) via kopnaam of standaard IW37N-positie
+    async function readSingleIw37nSpreadsheet(file) {
       const buffer = await file.arrayBuffer();
       const wb = XLSX.read(buffer, { type: 'array', cellDates: true });
       const firstSheetName = wb.SheetNames[0];
       const ws = wb.Sheets[firstSheetName];
-      const jsonRows = XLSX.utils.sheet_to_json(ws, { defval: '' });
-      const letterRows = XLSX.utils.sheet_to_json(ws, { header: 'A', defval: '' });
-      return jsonRows.map((r, idx) => ({ ...letterRows[idx], ...r }));
+      const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+      const nonEmptyRows = matrix.filter(row =>
+        Array.isArray(row) && row.some(cell => cell !== undefined && cell !== null && String(cell).trim() !== '')
+      );
+      if (nonEmptyRows.length === 0) return [];
+
+      const firstRow = nonEmptyRows[0];
+      const cellA0 = String(firstRow[0] ?? '').trim().toLowerCase();
+      const cellB0 = String(firstRow[1] ?? '').trim().toLowerCase();
+      const cellC0 = String(firstRow[2] ?? '').trim().toLowerCase();
+
+      const hasHeaderRow = (
+        ['order', 'ordernummer', 'werkorder', 'wo', 'order nr', 'ordernr'].includes(cellA0) ||
+        cellB0.includes('omschrijving') ||
+        cellC0.includes('operatie') ||
+        cellC0.includes('taak')
+      );
+
+      const headerIndexMap = new Map();
+      let dataRows = nonEmptyRows;
+
+      if (hasHeaderRow) {
+        firstRow.forEach((hVal, colIdx) => {
+          const cleanH = String(hVal ?? '').trim().toLowerCase();
+          if (cleanH && !headerIndexMap.has(cleanH)) {
+            headerIndexMap.set(cleanH, colIdx);
+          }
+        });
+        dataRows = nonEmptyRows.slice(1);
+      }
+
+      function pickCol(rowArr, headerCandidates, fallbackColIdx) {
+        for (const cand of headerCandidates) {
+          const idx = headerIndexMap.get(cand.toLowerCase());
+          if (idx !== undefined && idx < rowArr.length) {
+            const v = rowArr[idx];
+            if (v !== undefined && v !== null && String(v).trim() !== '') return v;
+          }
+        }
+        // Als er geen headerrij was óf de kolom op de standaardpositie staat:
+        if (fallbackColIdx !== null && fallbackColIdx !== undefined && fallbackColIdx < rowArr.length) {
+          // Bij A (0), B (1), C (2) pakken we altijd direct kolom A, B, C zoals gevraagd;
+          // bij extra kolommen (>2) alleen als de kolom niet een andere bekende header heeft of er geen headers zijn.
+          if (fallbackColIdx <= 2 || !hasHeaderRow) {
+            return rowArr[fallbackColIdx];
+          }
+        }
+        return '';
+      }
+
+      return dataRows.map(rowArr => {
+        // Kolom A = Order, Kolom B = Orderomschrijving, Kolom C = Taakomschrijving
+        const rawOrder = rowArr[0] !== undefined && String(rowArr[0]).trim() !== ''
+          ? rowArr[0]
+          : pickCol(rowArr, ['order', 'ordernummer'], 0);
+        const rawOrderDesc = rowArr[1] !== undefined && String(rowArr[1]).trim() !== ''
+          ? rowArr[1]
+          : pickCol(rowArr, ['omschrijving', 'orderomschrijving'], 1);
+        const rawTaskDesc = rowArr[2] !== undefined && String(rowArr[2]).trim() !== ''
+          ? rowArr[2]
+          : pickCol(rowArr, ['omschrijving operatie', 'taakomschrijving', 'taak', 'operatie'], 2);
+
+        return {
+          orderNumber: normalizeOrderKey(rawOrder),
+          orderDescription: String(rawOrderDesc ?? '').trim(),
+          taskDescription: String(rawTaskDesc ?? '').trim(),
+          ordersoort: String(pickCol(rowArr, ['ordersoort'], 3) ?? '').trim(),
+          systeemstatus: String(pickCol(rowArr, ['systeemstatus'], 4) ?? '').trim(),
+          gebruikersstatus: String(pickCol(rowArr, ['gebruikersstatus'], 5) ?? '').trim(),
+          activiteit: pickCol(rowArr, ['activiteit', 'operatie', 'vrg', 'act.'], 6),
+          functieplaats: String(pickCol(rowArr, ['functieplaats', 'equipment', 'tag'], 7) ?? '').trim(),
+          sorteerveld: String(pickCol(rowArr, ['sorteerveld'], 8) ?? '').trim(),
+          taakwerkplek: String(pickCol(rowArr, ['taakwerkplek', 'werkplek'], 9) ?? '').trim(),
+          verantwWerkplek: String(pickCol(rowArr, ['verantw. werkplek', 'verantw werkplek'], 10) ?? '').trim(),
+          werk: pickCol(rowArr, ['werk', 'duur', 'uren', 'arbeid'], 14),
+          basisStart: pickCol(rowArr, ['basisstarttermijn', 'startdatum', 'begindatum'], 15),
+          revisie: String(pickCol(rowArr, ['revisie'], null) ?? '').trim(),
+          melding: String(pickCol(rowArr, ['melding'], null) ?? '').trim()
+        };
+      }).filter(item => Boolean(item.orderNumber));
+    }
+
+    async function loadSingleSapSpreadsheet(file) {
+      if (!file) return;
+      const statusEl = document.getElementById('sapSingleFileStatus');
+      try {
+        parsedSapCombinedRows = await readSingleIw37nSpreadsheet(file);
+        statusEl.innerHTML =
+          `<span class="text-emerald-600 dark:text-emerald-400 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>${escapeHTML(file.name)} (${parsedSapCombinedRows.length} regels)</span>`;
+      } catch (err) {
+        parsedSapCombinedRows = [];
+        statusEl.innerHTML =
+          `<span class="text-rose-500 font-bold">Fout bij lezen: ${escapeHTML(err.message)}</span>`;
+      }
+      updateSapPreviewBox();
     }
 
     async function handleSapFileSelected() {
-      const ordersFile = document.getElementById('sapOrdersFileInput').files[0];
-      const takenFile = document.getElementById('sapTakenFileInput').files[0];
-
-      if (ordersFile) {
-        try {
-          parsedSapOrdersRows = await readSpreadsheetRows(ordersFile);
-          document.getElementById('sapOrdersStatus').innerHTML =
-            `<span class="text-emerald-600 dark:text-emerald-400 font-bold"><i class="fa-solid fa-check mr-1"></i>${parsedSapOrdersRows.length} orderregels geladen</span>`;
-        } catch (err) {
-          document.getElementById('sapOrdersStatus').innerHTML =
-            `<span class="text-rose-500">Fout bij lezen: ${escapeHTML(err.message)}</span>`;
-        }
+      const file = document.getElementById('sapSingleFileInput').files[0];
+      if (file) {
+        await loadSingleSapSpreadsheet(file);
       }
-
-      if (takenFile) {
-        try {
-          parsedSapTakenRows = await readSpreadsheetRows(takenFile);
-          document.getElementById('sapTakenStatus').innerHTML =
-            `<span class="text-emerald-600 dark:text-emerald-400 font-bold"><i class="fa-solid fa-check mr-1"></i>${parsedSapTakenRows.length} activiteiten geladen</span>`;
-        } catch (err) {
-          document.getElementById('sapTakenStatus').innerHTML =
-            `<span class="text-rose-500">Fout bij lezen: ${escapeHTML(err.message)}</span>`;
-        }
-      }
-
-      updateSapPreviewBox();
     }
 
     function normalizeOrderKey(raw) {
       if (raw === undefined || raw === null) return '';
       const str = String(raw).trim();
+      if (!str) return '';
       const num = Number(str);
-      if (Number.isFinite(num) && str !== '') return String(Math.trunc(num));
+      if (Number.isFinite(num)) return String(Math.trunc(num));
       return str;
+    }
+
+    function parseSapWorkHours(rawWerk) {
+      if (rawWerk === undefined || rawWerk === null || rawWerk === '') return 0;
+      if (typeof rawWerk === 'number') return Number.isFinite(rawWerk) ? rawWerk : 0;
+      const cleaned = String(rawWerk).trim().replace(',', '.');
+      const val = Number(cleaned);
+      return Number.isFinite(val) ? val : 0;
     }
 
     function updateSapPreviewBox() {
       const box = document.getElementById('sapPreviewBox');
       const txt = document.getElementById('sapPreviewText');
-      if (parsedSapOrdersRows.length === 0 && parsedSapTakenRows.length === 0) {
+      if (!parsedSapCombinedRows || parsedSapCombinedRows.length === 0) {
         box.classList.add('hidden');
         return;
       }
 
-      const orderKeys = new Set(
-        parsedSapOrdersRows.map(r => normalizeOrderKey(getCellByHeaderOrLetter(r, ['Order', 'Ordernummer'], 'C'))).filter(Boolean)
-      );
-      const takenOrderKeys = new Set(
-        parsedSapTakenRows.map(r => normalizeOrderKey(getCellByHeaderOrLetter(r, ['Order', 'Ordernummer'], 'B'))).filter(Boolean)
-      );
+      const byOrder = new Map();
+      let withWorkHours = 0;
+      let withDates = 0;
 
-      let matchedCount = 0;
-      orderKeys.forEach(k => {
-        if (takenOrderKeys.has(k)) matchedCount++;
+      parsedSapCombinedRows.forEach(r => {
+        if (!byOrder.has(r.orderNumber)) {
+          byOrder.set(r.orderNumber, { desc: r.orderDescription, count: 0 });
+        }
+        const entry = byOrder.get(r.orderNumber);
+        if (!entry.desc && r.orderDescription) entry.desc = r.orderDescription;
+        entry.count++;
+        if (parseSapWorkHours(r.werk) > 0) withWorkHours++;
+        if (Number.isFinite(parseDateToUtcMs(r.basisStart))) withDates++;
       });
+
+      const sampleOrders = Array.from(byOrder.entries()).slice(0, 3)
+        .map(([ordNum, info]) => `<span class="font-mono font-bold">${escapeHTML(ordNum)}</span> (${escapeHTML((info.desc || 'Geen omschrijving').substring(0, 32))} • ${info.count} ${info.count === 1 ? 'taak' : 'taken'})`)
+        .join(', ');
 
       box.classList.remove('hidden');
       txt.innerHTML = `
-        <div>• Unieke orders in <em>orders</em> (Kol. C): <strong>${orderKeys.size}</strong></div>
-        <div>• Unieke orders in <em>taken</em> (Kol. B): <strong>${takenOrderKeys.size}</strong> (${parsedSapTakenRows.length} activiteiten totaal)</div>
-        <div>• Direct gekoppelde orders tussen beide documenten: <strong>${matchedCount}</strong></div>
+        <div>• Gevonden in <strong>Kolom A</strong>: <strong>${byOrder.size} unieke SAP-orders</strong> verdeeld over <strong>${parsedSapCombinedRows.length} subtaken</strong> (Kolom C).</div>
+        <div>• Urenkolom <em>Werk &gt; 0</em> ingevuld bij <strong>${withWorkHours}</strong> van ${parsedSapCombinedRows.length} taken • Startdatum herkend op <strong>${withDates}</strong> regels.</div>
+        <div class="text-[11px] pt-0.5 opacity-90">• Voorbeeld: ${sampleOrders}${byOrder.size > 3 ? `, +${byOrder.size - 3} meer...` : ''}</div>
       `;
     }
 
     function executeSapImport() {
-      if (parsedSapOrdersRows.length === 0 && parsedSapTakenRows.length === 0) {
-        showToast('Kies eerst het orders-bestand en/of taken-bestand', true);
+      if (!parsedSapCombinedRows || parsedSapCombinedRows.length === 0) {
+        showToast('Kies of sleep eerst een geldig SAP-bestand (.xlsx / .csv)', true);
         return;
       }
 
       const defaultDur = Math.max(1, Math.round(Number(document.getElementById('sapDefaultDuration').value) || 4));
+      const useWorkCol = document.getElementById('sapUseWorkHoursCheckbox').checked;
       const chainActs = document.getElementById('sapChainActivitiesCheckbox').checked;
       const useBasisDate = document.getElementById('sapUseBasisDateCheckbox').checked;
+      const importMode = document.getElementById('sapImportModeSelect').value;
 
-      const ordersMap = new Map();
-      const orderDatesMs = [];
+      // Groepeer rijen per uniek Ordernummer uit Kolom A
+      const ordersGroupMap = new Map();
+      const detectedDatesMs = [];
 
-      parsedSapOrdersRows.forEach(row => {
-        const orderKey = normalizeOrderKey(getCellByHeaderOrLetter(row, ['Order', 'Ordernummer'], 'C'));
+      parsedSapCombinedRows.forEach((r, rowIdx) => {
+        const orderKey = r.orderNumber;
         if (!orderKey) return;
 
-        const basisRaw = getCellByHeaderOrLetter(row, ['Basisstarttermijn', 'Startdatum'], 'F');
-        const basisMs = parseDateToUtcMs(basisRaw);
-        if (Number.isFinite(basisMs)) orderDatesMs.push(basisMs);
+        const basisMs = parseDateToUtcMs(r.basisStart);
+        if (Number.isFinite(basisMs)) detectedDatesMs.push(basisMs);
 
-        const meldingRaw = getCellByHeaderOrLetter(row, ['Melding'], 'D');
-        const descRaw = getCellByHeaderOrLetter(row, ['Omschrijving'], 'G');
-        const wpRaw = getCellByHeaderOrLetter(row, ['Verantw. werkplek', 'Werkplek'], 'B');
-        const locRaw = getCellByHeaderOrLetter(row, ['Functieplaats'], 'J');
-        const revRaw = getCellByHeaderOrLetter(row, ['Revisie'], 'I');
-        const sortRaw = getCellByHeaderOrLetter(row, ['Sorteerveld'], 'K');
-        const soortRaw = getCellByHeaderOrLetter(row, ['Ordersoort'], 'E');
+        if (!ordersGroupMap.has(orderKey)) {
+          ordersGroupMap.set(orderKey, {
+            orderNumber: orderKey,
+            description: r.orderDescription || r.taskDescription || `Order ${orderKey}`,
+            verantwWerkplek: r.verantwWerkplek || r.taakwerkplek || 'MTD',
+            functieplaats: r.functieplaats || 'NL01',
+            ordersoort: r.ordersoort || 'ZPM1',
+            gebruikersstatus: r.gebruikersstatus || '',
+            systeemstatus: r.systeemstatus || '',
+            sorteerveld: r.sorteerveld || '',
+            revisie: r.revisie || '',
+            melding: r.melding || '',
+            basisMs: Number.isFinite(basisMs) ? basisMs : NaN,
+            rows: []
+          });
+        }
 
-        ordersMap.set(orderKey, {
-          orderNumber: orderKey,
-          melding: meldingRaw ? String(meldingRaw).trim() : '',
-          description: descRaw ? String(descRaw).trim() : `Order ${orderKey}`,
-          verantwWerkplek: wpRaw ? String(wpRaw).trim() : 'MTD',
-          functieplaats: locRaw ? String(locRaw).trim() : 'NL01',
-          revisie: revRaw ? String(revRaw).trim() : '',
-          sorteerveld: sortRaw ? String(sortRaw).trim() : '',
-          ordersoort: soortRaw ? String(soortRaw).trim() : '',
-          basisMs: Number.isFinite(basisMs) ? basisMs : NaN
-        });
-      });
+        const grp = ordersGroupMap.get(orderKey);
+        if ((!grp.description || grp.description === `Order ${orderKey}`) && r.orderDescription) {
+          grp.description = r.orderDescription;
+        }
+        if (grp.functieplaats === 'NL01' && r.functieplaats) {
+          grp.functieplaats = r.functieplaats;
+        }
+        if (!Number.isFinite(grp.basisMs) && Number.isFinite(basisMs)) {
+          grp.basisMs = basisMs;
+        }
 
-      const takenByOrder = new Map();
-      parsedSapTakenRows.forEach(row => {
-        const orderKey = normalizeOrderKey(getCellByHeaderOrLetter(row, ['Order', 'Ordernummer'], 'B'));
-        if (!orderKey) return;
+        const werkHours = parseSapWorkHours(r.werk);
+        const duration = (useWorkCol && werkHours > 0)
+          ? Math.max(1, Math.round(werkHours))
+          : defaultDur;
 
-        const actRaw = getCellByHeaderOrLetter(row, ['Activiteit', 'Operatie'], 'C');
-        const wpRaw = getCellByHeaderOrLetter(row, ['Werkplek'], 'D');
-        const opDescRaw = getCellByHeaderOrLetter(row, ['Omschrijving operatie', 'Omschrijving'], 'E');
-        const durRaw = getCellByHeaderOrLetter(row, ['Duur', 'Uren', 'Arbeid'], null);
+        const rawActStr = r.activiteit !== undefined && r.activiteit !== null ? String(r.activiteit).trim() : '';
+        const actNum = rawActStr !== ''
+          ? normalizeOrderKey(rawActStr)
+          : String((grp.rows.length + 1) * 10);
 
-        const parsedDur = Number(durRaw);
-        const duration = (Number.isFinite(parsedDur) && parsedDur > 0) ? Math.round(parsedDur) : defaultDur;
-
-        if (!takenByOrder.has(orderKey)) takenByOrder.set(orderKey, []);
-        takenByOrder.get(orderKey).push({
-          actNumber: actRaw !== undefined && String(actRaw).trim() !== '' ? String(actRaw).trim() : String((takenByOrder.get(orderKey).length + 1) * 10),
-          werkplek: wpRaw ? String(wpRaw).trim() : '',
-          name: opDescRaw ? String(opDescRaw).trim() : '',
+        grp.rows.push({
+          actNumber: actNum,
+          rowSeq: rowIdx,
+          werkplek: r.taakwerkplek || r.verantwWerkplek || grp.verantwWerkplek || 'MTD',
+          name: r.taskDescription || r.orderDescription || grp.description,
+          functieplaats: r.functieplaats || grp.functieplaats || 'NL01',
           duration
         });
       });
 
-      takenByOrder.forEach((_, orderKey) => {
-        if (!ordersMap.has(orderKey)) {
-          ordersMap.set(orderKey, {
-            orderNumber: orderKey,
-            melding: '',
-            description: `SAP Order ${orderKey}`,
-            verantwWerkplek: 'MTD',
-            functieplaats: 'NL01',
-            revisie: '',
-            sorteerveld: '',
-            ordersoort: '',
-            basisMs: NaN
+      // Bepaal tijdlijn-oorsprong bij vervangen of wanneer er vroegere datums binnenkomen
+      if (useBasisDate && detectedDatesMs.length > 0) {
+        const minImportedDate = Math.min(...detectedDatesMs);
+        if (importMode === 'replace' || tasks.length === 0) {
+          timelineOriginMs = minImportedDate;
+        } else if (minImportedDate < timelineOriginMs) {
+          // Verschuif bestaande taken mee zodat relatieve uren kloppen op de vervroegde kalender-oorsprong
+          const shiftHours = Math.round((timelineOriginMs - minImportedDate) / MS_PER_DAY) * 24;
+          tasks.forEach(t => {
+            t.startHour = Math.max(0, (Number(t.startHour) || 0) + shiftHours);
           });
+          timelineOriginMs = minImportedDate;
         }
-      });
-
-      if (useBasisDate && orderDatesMs.length > 0) {
-        timelineOriginMs = Math.min(...orderDatesMs);
       }
+
+      // Sorteer orders chronologisch op startdatum en vervolgens op ordernummer
+      const sortedOrderGroups = Array.from(ordersGroupMap.values()).sort((a, b) => {
+        const da = Number.isFinite(a.basisMs) ? a.basisMs : Infinity;
+        const db = Number.isFinite(b.basisMs) ? b.basisMs : Infinity;
+        if (da !== db) return da - db;
+        return a.orderNumber.localeCompare(b.orderNumber, 'nl', { numeric: true });
+      });
 
       const importedTasks = [];
       let idxCounter = 0;
+      const stamp = Date.now();
 
-      ordersMap.forEach((ord, orderKey) => {
+      sortedOrderGroups.forEach(ord => {
         idxCounter++;
-        const rawActs = takenByOrder.get(orderKey) || [];
-        rawActs.sort((a, b) => {
+        // Sorteer subtaken per order op activiteitnummer (en behoud rijvolgorde bij gelijke/ontbrekende nummers)
+        ord.rows.sort((a, b) => {
           const na = Number(a.actNumber);
           const nb = Number(b.actNumber);
-          if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
-          return String(a.actNumber).localeCompare(String(b.actNumber));
+          if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return na - nb;
+          return a.rowSeq - b.rowSeq;
         });
-
-        const actsToCreate = rawActs.length > 0
-          ? rawActs
-          : [{ actNumber: '10', werkplek: ord.verantwWerkplek, name: ord.description, duration: defaultDur }];
 
         const cal = getContractorCalendar(ord.verantwWerkplek);
         let startAbsHour = cal.startHour;
@@ -1397,36 +1531,38 @@
           startAbsHour = dayOffset * 24 + cal.startHour;
         }
 
-        const upperAll = (ord.description + ' ' + actsToCreate.map(a => a.name).join(' ')).toUpperCase();
-        const ptwStatus = (upperAll.includes('LOTO') || upperAll.includes('VEILIGSTELLEN'))
+        const upperCombined = (ord.description + ' ' + ord.rows.map(x => x.name).join(' ')).toUpperCase();
+        const ptwStatus = (upperCombined.includes('LOTO') || upperCombined.includes('VEILIGSTELLEN'))
           ? 'Wacht op LOTO/Veiligstellen'
           : 'In aanvraag';
+
+        const ptwNum = ord.gebruikersstatus
+          ? `${ord.gebruikersstatus}-${ord.orderNumber}`
+          : (ord.melding ? `MLD-${ord.melding}` : `WO-${ord.orderNumber}`);
 
         let cursorHour = startAbsHour;
         let prevId = '';
 
-        actsToCreate.forEach((act, aIdx) => {
-          const contractor = act.werkplek || ord.verantwWerkplek || 'MTD';
+        ord.rows.forEach((act, aIdx) => {
+          const contractor = act.werkplek || 'MTD';
           if (!contractorCalendars[contractor]) {
             contractorCalendars[contractor] = { daysPerWeek: 5, hoursPerDay: 8, startHour: 7 };
           }
 
-          const taskId = `imp_${orderKey}_${act.actNumber}_${idxCounter}_${aIdx}`;
-          const finalName = act.name || ord.description;
-
+          const taskId = `iw37_${stamp}_${ord.orderNumber}_${act.actNumber}_${idxCounter}_${aIdx}`;
           importedTasks.push({
             id: taskId,
-            woNumber: orderKey,
+            woNumber: ord.orderNumber,
             actNumber: act.actNumber,
             orderDescription: ord.description,
             melding: ord.melding,
             ordersoort: ord.ordersoort,
-            revisie: ord.revisie,
+            revisie: ord.revisie || '26TS-002',
             sorteerveld: ord.sorteerveld,
-            ptwNumber: ord.melding ? `MLD-${ord.melding}` : `WO-${orderKey}`,
+            ptwNumber: ptwNum,
             ptwStatus,
-            name: finalName,
-            tag: ord.functieplaats || 'NL01',
+            name: act.name,
+            tag: act.functieplaats || ord.functieplaats || 'NL01',
             contractor,
             startHour: cursorHour,
             duration: act.duration,
@@ -1444,17 +1580,30 @@
       });
 
       if (importedTasks.length === 0) {
-        showToast('Geen geldige orders of activiteiten gevonden in de bestanden', true);
+        showToast('Geen geldige orders of taken gevonden in Kolom A/B/C', true);
         return;
       }
 
-      tasks = importedTasks;
+      selectedTaskIds.clear();
+      lastSelectedRowIndex = null;
+
+      if (importMode === 'append') {
+        const importedOrderSet = new Set(sortedOrderGroups.map(g => g.orderNumber));
+        // Vervang eventuele gelijknamige orders en behoud overige bestaande orders
+        const keptExisting = tasks.filter(t => !importedOrderSet.has(t.woNumber));
+        tasks = [...keptExisting, ...importedTasks];
+      } else {
+        tasks = importedTasks;
+        expandedOrders.clear();
+        sortedOrderGroups.slice(0, 2).forEach(g => expandedOrders.add(g.orderNumber));
+      }
+
       saveCalendars();
       sanitizeTasksGraph();
       saveTasks();
       closeSapImportModal();
       renderAll();
-      showToast(`${ordersMap.size} SAP-orders met ${tasks.length} activiteiten geïmporteerd`);
+      showToast(`${sortedOrderGroups.size} SAP-orders met ${importedTasks.length} subtaken geïmporteerd`);
     }
 
     function getDescendants(rootId) {
