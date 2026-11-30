@@ -128,9 +128,13 @@
                 <i class="fa-solid fa-link text-amber-500 w-4"></i>
                 <span>Herstel alleen keten-overlaps</span>
               </button>
+              <button onclick="exportToExcel()" class="w-full text-left px-4 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2.5">
+                <i class="fa-solid fa-file-excel text-emerald-600 w-4"></i>
+                <span>Exporteer naar Excel (.xlsx • huidig filter)</span>
+              </button>
               <button onclick="exportToCSV()" class="w-full text-left px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2.5">
-                <i class="fa-solid fa-file-csv text-emerald-500 w-4"></i>
-                <span>Exporteer planning (CSV / Excel)</span>
+                <i class="fa-solid fa-file-csv text-teal-500 w-4"></i>
+                <span>Exporteer naar CSV (.csv • huidig filter)</span>
               </button>
               <div class="my-1 border-t border-slate-100 dark:border-slate-700"></div>
               <button onclick="requestResetDemo()" class="w-full text-left px-4 py-2.5 text-xs font-medium text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 flex items-center gap-2.5">
@@ -304,6 +308,16 @@
           <input type="checkbox" id="onlyCriticalCheckbox" onchange="renderAll()" class="rounded text-red-600 focus:ring-red-500 bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600">
           <span class="text-xs font-bold text-red-700 dark:text-red-400">Alleen Rode Draad</span>
         </label>
+
+        <button id="clearFiltersBtn" onclick="clearAllFilters()" class="hidden items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/60 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 text-xs font-bold transition-all" title="Alle actieve filters wissen">
+          <i class="fa-solid fa-filter-circle-xmark"></i>
+          <span>Wis filters</span>
+        </button>
+
+        <button onclick="exportToExcel()" id="quickExcelExportBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition-all active:scale-95" title="Exporteer de huidige (gefilterde) weergave direct naar Excel (.xlsx)">
+          <i class="fa-solid fa-file-excel"></i>
+          <span id="exportBtnLabel">Excel Export</span>
+        </button>
       </div>
     </section>
 
@@ -326,12 +340,43 @@
             <input type="checkbox" id="showLinksCheckbox" checked onchange="renderAll()" class="rounded text-indigo-600 focus:ring-indigo-500">
             <span class="font-medium">Ketenpijlen</span>
           </label>
+          <span class="h-4 w-px bg-slate-300 dark:bg-slate-700 hidden sm:inline-block"></span>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 px-2.5 py-1 rounded-lg border border-indigo-200 dark:border-indigo-800/70" title="Wanneer aangevinkt selecteert een vinkje in de Gantt direct alle subtaken van diezelfde SAP-order">
+            <input type="checkbox" id="selectWholeOrderCheckbox" checked onchange="toggleSelectWholeOrderMode(this.checked)" class="rounded text-indigo-600 focus:ring-indigo-500">
+            <span class="font-bold">Selecteer per volledige SAP-order</span>
+          </label>
         </div>
         <div class="flex items-center gap-2 text-slate-500 dark:text-slate-400">
           <i class="fa-solid fa-arrows-left-right"></i>
-          <span>Tip: Sleep een taakbalk horizontaal om datum &amp; starttijd te verschuiven</span>
+          <span>Tip: Vink orders links aan om ze te verwijderen of gebruik Shift+klik voor een reeks</span>
         </div>
       </div>
+
+      <!-- DYNAMISCHE BULK-SELECTIE BALK IN DE GANTT -->
+      <div id="ganttBulkBar" class="hidden px-4 py-2.5 bg-rose-50/95 dark:bg-rose-950/40 border-b border-rose-200 dark:border-rose-800/70 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-lg bg-rose-600 text-white flex items-center justify-center shadow-sm">
+            <i class="fa-solid fa-check-double text-xs"></i>
+          </span>
+          <div>
+            <span id="ganttBulkSummary" class="font-extrabold text-rose-950 dark:text-rose-100">0 orders geselecteerd</span>
+            <span id="ganttBulkSubtext" class="text-rose-700 dark:text-rose-300 ml-1.5 font-mono text-[11px]"></span>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="toggleSelectAllVisible(true)" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-semibold transition-colors">
+            Selecteer alle zichtbare
+          </button>
+          <button type="button" onclick="clearGanttSelection()" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-semibold transition-colors">
+            Selectie wissen
+          </button>
+          <button type="button" onclick="openBulkDeleteModal()" class="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold shadow-sm shadow-rose-600/20 flex items-center gap-1.5 transition-all active:scale-95">
+            <i class="fa-solid fa-trash-can"></i>
+            <span id="ganttBulkDeleteBtnText">Verwijder geselecteerde</span>
+          </button>
+        </div>
+      </div>
+
       <div class="overflow-x-auto gantt-scroll relative" id="ganttContainer"></div>
     </section>
 
@@ -639,6 +684,39 @@
     </div>
   </div>
 
+  <!-- BEVESTIGINGSMODAL BULK VERWIJDEREN (GANTT SELECTIE) -->
+  <div id="bulkDeleteModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl">
+      <div class="flex items-start gap-3.5">
+        <div class="w-11 h-11 rounded-2xl bg-rose-100 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-trash-can text-lg"></i>
+        </div>
+        <div class="min-w-0 flex-1">
+          <h3 id="bulkDeleteTitle" class="text-base font-extrabold text-slate-900 dark:text-white">Geselecteerde orders verwijderen?</h3>
+          <p id="bulkDeleteSubtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Controleer hieronder welke SAP-orders en taken definitief uit de planning worden verwijderd.</p>
+        </div>
+      </div>
+
+      <div id="bulkDeleteOrderList" class="mt-4 max-h-52 overflow-y-auto rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 divide-y divide-slate-200/70 dark:divide-slate-700/60 text-xs"></div>
+
+      <label id="bulkDeleteWholeOrderWrap" class="mt-3.5 flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 cursor-pointer select-none text-xs">
+        <input type="checkbox" id="bulkDeleteWholeOrdersCheck" checked onchange="refreshBulkDeleteModalPreview()" class="mt-0.5 rounded text-rose-600 focus:ring-rose-500">
+        <div>
+          <span class="font-bold text-amber-900 dark:text-amber-200">Verwijder de volledige SAP-order(s) inclusief alle subtaken</span>
+          <p id="bulkDeleteWholeOrderHint" class="text-[11px] text-amber-800/90 dark:text-amber-300/80 mt-0.5"></p>
+        </div>
+      </label>
+
+      <div class="flex items-center justify-end gap-2.5 mt-6 pt-4 border-t border-slate-200 dark:border-slate-800">
+        <button type="button" onclick="closeBulkDeleteModal()" class="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 transition-colors">Annuleren</button>
+        <button type="button" onclick="executeBulkDelete()" class="py-2.5 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-bold text-white shadow-md shadow-rose-600/20 flex items-center gap-2 transition-all">
+          <i class="fa-solid fa-trash-can"></i>
+          <span id="bulkDeleteConfirmBtnText">Definitief verwijderen</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- BEVESTIGINGSMODAL RESET -->
   <div id="resetModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-sm w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl text-center">
@@ -679,6 +757,9 @@
     let lastCpmResult = null;
     let lastFilteredGanttTasks = [];
     let expandedOrders = new Set();
+    let selectedTaskIds = new Set();
+    let selectWholeOrderMode = true;
+    let lastSelectedRowIndex = null;
 
     let parsedSapOrdersRows = [];
     let parsedSapTakenRows = [];
@@ -1762,14 +1843,223 @@
       `;
     }
 
+    function sanitizeSelection() {
+      const validIds = new Set(tasks.map(t => t.id));
+      Array.from(selectedTaskIds).forEach(id => {
+        if (!validIds.has(id)) selectedTaskIds.delete(id);
+      });
+    }
+
+    function toggleSelectWholeOrderMode(checked) {
+      selectWholeOrderMode = Boolean(checked);
+      if (selectWholeOrderMode && selectedTaskIds.size > 0) {
+        // Breid bestaande selectie automatisch uit naar volledige geselecteerde SAP-orders
+        const selectedOrders = new Set(
+          tasks.filter(t => selectedTaskIds.has(t.id)).map(t => t.woNumber)
+        );
+        tasks.forEach(t => {
+          if (selectedOrders.has(t.woNumber)) selectedTaskIds.add(t.id);
+        });
+      }
+      renderAll();
+    }
+
+    function applyOrderOrTaskSelection(targetTask, shouldSelect) {
+      if (!targetTask) return;
+      if (selectWholeOrderMode) {
+        tasks.forEach(t => {
+          if (t.woNumber === targetTask.woNumber) {
+            if (shouldSelect) selectedTaskIds.add(t.id);
+            else selectedTaskIds.delete(t.id);
+          }
+        });
+      } else {
+        if (shouldSelect) selectedTaskIds.add(targetTask.id);
+        else selectedTaskIds.delete(targetTask.id);
+      }
+    }
+
+    function handleGanttRowSelect(event, taskId, rowIndex) {
+      event.stopPropagation();
+      const targetTask = tasks.find(t => t.id === taskId);
+      if (!targetTask) return;
+
+      const shouldSelect = event.target.checked;
+
+      if (event.shiftKey && lastSelectedRowIndex !== null && lastFilteredGanttTasks.length > 0) {
+        const from = Math.min(lastSelectedRowIndex, rowIndex);
+        const to = Math.max(lastSelectedRowIndex, rowIndex);
+        for (let i = from; i <= to; i++) {
+          const rowTask = lastFilteredGanttTasks[i];
+          if (rowTask) applyOrderOrTaskSelection(rowTask, shouldSelect);
+        }
+      } else {
+        applyOrderOrTaskSelection(targetTask, shouldSelect);
+      }
+
+      lastSelectedRowIndex = rowIndex;
+      renderAll();
+    }
+
+    function toggleSelectAllVisible(shouldSelect) {
+      lastFilteredGanttTasks.forEach(rowTask => {
+        applyOrderOrTaskSelection(rowTask, shouldSelect);
+      });
+      lastSelectedRowIndex = null;
+      renderAll();
+    }
+
+    function clearGanttSelection() {
+      selectedTaskIds.clear();
+      lastSelectedRowIndex = null;
+      renderAll();
+    }
+
+    function updateGanttBulkBar() {
+      const bar = document.getElementById('ganttBulkBar');
+      if (!bar) return;
+
+      if (selectedTaskIds.size === 0) {
+        bar.classList.add('hidden');
+        return;
+      }
+
+      const selectedTasks = tasks.filter(t => selectedTaskIds.has(t.id));
+      const selectedOrders = Array.from(new Set(selectedTasks.map(t => t.woNumber)));
+      const totalHours = selectedTasks.reduce((sum, t) => sum + (Number(t.duration) || 0), 0);
+
+      document.getElementById('ganttBulkSummary').textContent =
+        `${selectedOrders.length} SAP-order(s) geselecteerd (${selectedTasks.length} ${selectedTasks.length === 1 ? 'taak' : 'taken'})`;
+      document.getElementById('ganttBulkSubtext').textContent = `• Totaal ${totalHours}u`;
+      document.getElementById('ganttBulkDeleteBtnText').textContent =
+        selectWholeOrderMode
+          ? `Verwijder ${selectedOrders.length} order(s)`
+          : `Verwijder ${selectedTasks.length} ${selectedTasks.length === 1 ? 'taak' : 'taken'}`;
+
+      bar.classList.remove('hidden');
+    }
+
+    function openBulkDeleteModal() {
+      if (selectedTaskIds.size === 0) return;
+      const wholeCheck = document.getElementById('bulkDeleteWholeOrdersCheck');
+      wholeCheck.checked = selectWholeOrderMode;
+      refreshBulkDeleteModalPreview();
+      document.getElementById('bulkDeleteModal').classList.remove('hidden');
+    }
+
+    function closeBulkDeleteModal() {
+      document.getElementById('bulkDeleteModal').classList.add('hidden');
+    }
+
+    function refreshBulkDeleteModalPreview() {
+      const deleteWholeOrders = document.getElementById('bulkDeleteWholeOrdersCheck').checked;
+      const directlySelected = tasks.filter(t => selectedTaskIds.has(t.id));
+      const involvedOrders = Array.from(new Set(directlySelected.map(t => t.woNumber)));
+
+      const allTasksOfInvolvedOrders = tasks.filter(t => involvedOrders.includes(t.woNumber));
+      const extraUncheckedCount = allTasksOfInvolvedOrders.length - directlySelected.length;
+
+      const wrap = document.getElementById('bulkDeleteWholeOrderWrap');
+      const hint = document.getElementById('bulkDeleteWholeOrderHint');
+      if (extraUncheckedCount > 0) {
+        wrap.classList.remove('hidden');
+        hint.textContent = `Deze ${involvedOrders.length} order(s) bevatten nog ${extraUncheckedCount} niet-aangevinkte of uitgefilterde subtaak/subtaken.`;
+      } else {
+        wrap.classList.add('hidden');
+      }
+
+      const effectiveTasksToDelete = deleteWholeOrders ? allTasksOfInvolvedOrders : directlySelected;
+
+      document.getElementById('bulkDeleteTitle').textContent = deleteWholeOrders
+        ? `${involvedOrders.length} SAP-order(s) definitief verwijderen?`
+        : `${effectiveTasksToDelete.length} geselecteerde ${effectiveTasksToDelete.length === 1 ? 'taak' : 'taken'} verwijderen?`;
+
+      document.getElementById('bulkDeleteSubtitle').textContent =
+        `Hiermee worden ${effectiveTasksToDelete.length} activiteit(en) verdeeld over ${involvedOrders.length} SAP-order(s) uit de planning verwijderd.`;
+
+      document.getElementById('bulkDeleteConfirmBtnText').textContent =
+        `Verwijder (${effectiveTasksToDelete.length} ${effectiveTasksToDelete.length === 1 ? 'taak' : 'taken'})`;
+
+      const listEl = document.getElementById('bulkDeleteOrderList');
+      listEl.innerHTML = involvedOrders.map(ordNum => {
+        const ordTasks = effectiveTasksToDelete.filter(t => t.woNumber === ordNum);
+        const totalOrdTasks = tasks.filter(t => t.woNumber === ordNum).length;
+        const desc = ordTasks[0]?.orderDescription || ordTasks[0]?.name || '';
+        const hrs = ordTasks.reduce((s, x) => s + x.duration, 0);
+        return `
+          <div class="px-3.5 py-2.5 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="font-mono font-bold text-slate-900 dark:text-white">Order ${escapeHTML(ordNum)}</span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 font-bold">
+                  ${ordTasks.length}/${totalOrdTasks} taken • ${hrs}u
+                </span>
+              </div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHTML(desc)}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function executeBulkDelete() {
+      if (selectedTaskIds.size === 0) {
+        closeBulkDeleteModal();
+        return;
+      }
+      const deleteWholeOrders = document.getElementById('bulkDeleteWholeOrdersCheck').checked;
+      const directlySelected = tasks.filter(t => selectedTaskIds.has(t.id));
+      const involvedOrders = new Set(directlySelected.map(t => t.woNumber));
+
+      const idsToDelete = new Set(
+        deleteWholeOrders
+          ? tasks.filter(t => involvedOrders.has(t.woNumber)).map(t => t.id)
+          : Array.from(selectedTaskIds)
+      );
+
+      const oldTaskById = new Map(tasks.map(t => [t.id, t]));
+
+      // Herstel voorganger-verwijzingen van overblijvende taken netjes langs verwijderde schakels
+      tasks.forEach(t => {
+        if (!idsToDelete.has(t.id) && t.predecessorId && idsToDelete.has(t.predecessorId)) {
+          let cursor = t.predecessorId;
+          const seen = new Set();
+          while (cursor && idsToDelete.has(cursor) && !seen.has(cursor)) {
+            seen.add(cursor);
+            const removedNode = oldTaskById.get(cursor);
+            cursor = removedNode ? removedNode.predecessorId : '';
+          }
+          t.predecessorId = (cursor && !idsToDelete.has(cursor)) ? cursor : '';
+        }
+      });
+
+      const deletedTaskCount = idsToDelete.size;
+      tasks = tasks.filter(t => !idsToDelete.has(t.id));
+      selectedTaskIds.clear();
+      lastSelectedRowIndex = null;
+
+      // Ruim ook uitgeklapte orders op die niet meer bestaan
+      const remainingOrders = new Set(tasks.map(t => t.woNumber));
+      Array.from(expandedOrders).forEach(ord => {
+        if (!remainingOrders.has(ord)) expandedOrders.delete(ord);
+      });
+
+      sanitizeTasksGraph();
+      saveTasks();
+      closeBulkDeleteModal();
+      renderAll();
+      showToast(`${involvedOrders.size} order(s) / ${deletedTaskCount} taken verwijderd`);
+    }
+
     function renderGantt(cpm) {
       const container = document.getElementById('ganttContainer');
       const filtered = getFilteredTasks(cpm);
       lastFilteredGanttTasks = filtered;
+      updateGanttBulkBar();
 
       const totalDays = cpm.totalDays;
       const timelineWidth = cpm.totalAxisHours * HOUR_WIDTH_PX;
-      const leftColWidth = 330;
+      const leftColWidth = 362;
 
       let daysHeaderHTML = '';
       let shiftsHeaderHTML = '';
@@ -1792,6 +2082,10 @@
         `;
       }
 
+      const visibleSelectedCount = filtered.filter(t => selectedTaskIds.has(t.id)).length;
+      const allVisibleSelected = filtered.length > 0 && visibleSelectedCount === filtered.length;
+      const someVisibleSelected = visibleSelectedCount > 0 && visibleSelectedCount < filtered.length;
+
       let bodyHTML = '';
       if (filtered.length === 0) {
         bodyHTML = `
@@ -1803,9 +2097,10 @@
         const totalRowsHeight = filtered.length * ROW_HEIGHT_PX;
         const svgContent = buildDependencySvgContent(filtered);
 
-        const rowsHTML = filtered.map(task => {
+        const rowsHTML = filtered.map((task, rowIdx) => {
+          const isSelected = selectedTaskIds.has(task.id);
           const isCritHighlight = rodeDraadActive && task.isCritical;
-          const isDimmed = rodeDraadActive && !task.isCritical && !task.hasConflict;
+          const isDimmed = rodeDraadActive && !task.isCritical && !task.hasConflict && !isSelected;
           const cStyle = getContractorStyle(task.contractor);
           const ptwStyle = PTW_STYLES[task.ptwStatus] || PTW_STYLES['Niet gestart'];
           const startFmt = formatShutdownTime(task.startHour);
@@ -1821,12 +2116,17 @@
             : `${cStyle.bg} border border-white/20 text-white ${isDimmed ? 'opacity-60 hover:opacity-95' : 'opacity-95'} z-10`;
 
           const conflictClass = task.hasConflict ? 'conflict-ring' : '';
+          const selectedBarRing = isSelected ? 'ring-2 ring-rose-500 ring-offset-2 ring-offset-white dark:ring-offset-slate-900' : '';
 
-          const rowLeftBg = isCritHighlight
-            ? 'bg-red-50/95 dark:bg-red-950/35 border-l-4 border-l-red-600'
-            : task.hasConflict
-              ? 'bg-amber-50/95 dark:bg-amber-950/30 border-l-4 border-l-amber-500'
-              : 'bg-white dark:bg-slate-900';
+          const rowLeftBg = isSelected
+            ? 'bg-rose-50/95 dark:bg-rose-950/40 border-l-4 border-l-rose-600'
+            : isCritHighlight
+              ? 'bg-red-50/95 dark:bg-red-950/35 border-l-4 border-l-red-600'
+              : task.hasConflict
+                ? 'bg-amber-50/95 dark:bg-amber-950/30 border-l-4 border-l-amber-500'
+                : 'bg-white dark:bg-slate-900';
+
+          const rowTrackHighlight = isSelected ? 'bg-rose-500/[0.06] dark:bg-rose-500/[0.09]' : '';
 
           const effectiveGhostHTML = task.hasConflict ? `
             <div style="left: ${effLeft}px; width: ${effWidth}px;"
@@ -1840,32 +2140,43 @@
 
           return `
             <div style="height: ${ROW_HEIGHT_PX}px" class="flex border-b border-slate-200/80 dark:border-slate-800/80 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors group">
-              <div style="width: ${leftColWidth}px" onclick="openTaskModal('${task.id}')" class="sticky left-0 z-30 shrink-0 ${rowLeftBg} px-3.5 py-2 border-r border-slate-200 dark:border-slate-800 cursor-pointer flex flex-col justify-center">
-                <div class="flex items-center justify-between gap-1.5">
-                  <div class="flex items-center gap-1.5 min-w-0">
-                    ${task.isCritical ? '<span class="px-1.5 py-0.2 rounded bg-red-600 text-white text-[9px] font-extrabold tracking-wider shrink-0">RODE DRAAD</span>' : ''}
-                    ${task.hasConflict ? `<span title="Start ${task.conflictHours}u vóór einde voorganger" class="px-1.5 py-0.2 rounded bg-amber-500 text-slate-950 text-[9px] font-extrabold shrink-0"><i class="fa-solid fa-triangle-exclamation mr-0.5"></i>-${task.conflictHours}u</span>` : ''}
-                    <span class="font-mono font-bold text-xs text-slate-900 dark:text-white shrink-0">${escapeHTML(task.woNumber)}${task.actNumber ? '#' + escapeHTML(task.actNumber) : ''}</span>
-                    <span class="font-mono text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 truncate">${escapeHTML(task.tag)}</span>
+              <div style="width: ${leftColWidth}px" class="sticky left-0 z-30 shrink-0 ${rowLeftBg} pr-3.5 pl-2.5 py-2 border-r border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
+                <!-- Selectievakje voor order / taak -->
+                <label onclick="event.stopPropagation()" title="${selectWholeOrderMode ? 'Selecteer volledige SAP-order ' + escapeHTML(task.woNumber) : 'Selecteer deze taak'}" class="flex items-center justify-center w-6 h-full cursor-pointer shrink-0">
+                  <input type="checkbox"
+                         ${isSelected ? 'checked' : ''}
+                         onclick="handleGanttRowSelect(event, '${task.id}', ${rowIdx})"
+                         class="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-rose-600 focus:ring-rose-500 bg-white dark:bg-slate-800 cursor-pointer">
+                </label>
+
+                <!-- Klikbare taak-info voor bewerken -->
+                <div onclick="openTaskModal('${task.id}')" class="flex-1 min-w-0 cursor-pointer flex flex-col justify-center">
+                  <div class="flex items-center justify-between gap-1.5">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      ${task.isCritical ? '<span class="px-1.5 py-0.2 rounded bg-red-600 text-white text-[9px] font-extrabold tracking-wider shrink-0">RODE DRAAD</span>' : ''}
+                      ${task.hasConflict ? `<span title="Start ${task.conflictHours}u vóór einde voorganger" class="px-1.5 py-0.2 rounded bg-amber-500 text-slate-950 text-[9px] font-extrabold shrink-0"><i class="fa-solid fa-triangle-exclamation mr-0.5"></i>-${task.conflictHours}u</span>` : ''}
+                      <span class="font-mono font-bold text-xs text-slate-900 dark:text-white shrink-0">${escapeHTML(task.woNumber)}${task.actNumber ? '#' + escapeHTML(task.actNumber) : ''}</span>
+                      <span class="font-mono text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 truncate">${escapeHTML(task.tag)}</span>
+                    </div>
+                    <span class="text-[10px] font-mono font-bold shrink-0 ${task.isCritical ? 'text-red-600 dark:text-red-400' : 'text-slate-400'}">
+                      ${task.isCritical ? '0u speling' : `+${task.slack}u`}
+                    </span>
                   </div>
-                  <span class="text-[10px] font-mono font-bold shrink-0 ${task.isCritical ? 'text-red-600 dark:text-red-400' : 'text-slate-400'}">
-                    ${task.isCritical ? '0u speling' : `+${task.slack}u`}
-                  </span>
-                </div>
-                <div class="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate mt-1" title="${escapeHTML(task.name)}">
-                  ${escapeHTML(task.name)}
-                </div>
-                <div class="flex items-center justify-between gap-2 mt-1.5">
-                  <span class="text-[10px] font-mono px-1.5 py-0.5 rounded border ${ptwStyle.cls} flex items-center gap-1">
-                    <i class="fa-solid ${ptwStyle.icon} text-[9px]"></i> ${startFmt.dateNL.split(' ').slice(0, 2).join(' ')}
-                  </span>
-                  <span title="Kalender ${escapeHTML(task.contractor)}: ${task.calendarInfo.daysPerWeek} dagen/week × ${task.calendarInfo.hoursPerDay}u/dag" class="text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-400 truncate max-w-[140px]">
-                    ${escapeHTML(task.contractor)} (${calBadge})
-                  </span>
+                  <div class="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate mt-1" title="${escapeHTML(task.name)}">
+                    ${escapeHTML(task.name)}
+                  </div>
+                  <div class="flex items-center justify-between gap-2 mt-1.5">
+                    <span class="text-[10px] font-mono px-1.5 py-0.5 rounded border ${ptwStyle.cls} flex items-center gap-1">
+                      <i class="fa-solid ${ptwStyle.icon} text-[9px]"></i> ${startFmt.dateNL.split(' ').slice(0, 2).join(' ')}
+                    </span>
+                    <span title="Kalender ${escapeHTML(task.contractor)}: ${task.calendarInfo.daysPerWeek} dagen/week × ${task.calendarInfo.hoursPerDay}u/dag" class="text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-400 truncate max-w-[135px]">
+                      ${escapeHTML(task.contractor)} (${calBadge})
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              <div style="width: ${timelineWidth}px" class="relative shrink-0 h-full flex items-center">
+              <div style="width: ${timelineWidth}px" class="relative shrink-0 h-full flex items-center ${rowTrackHighlight}">
                 <div class="absolute inset-0 flex pointer-events-none">
                   ${Array.from({ length: totalDays }).map(() => `
                     <div style="width: ${6 * HOUR_WIDTH_PX}px" class="h-full border-r border-slate-100 dark:border-slate-800/60 bg-slate-900/[0.02] dark:bg-indigo-950/15"></div>
@@ -1881,7 +2192,7 @@
                      ontouchstart="startBarTouchDrag(event, '${task.id}')"
                      style="left: ${barLeft}px; width: ${barWidth}px;"
                      title="Order ${escapeHTML(task.woNumber)} (Act. ${escapeHTML(task.actNumber || '-')}): ${escapeHTML(task.name)} • Start ${startFmt.label} • ${task.duration}u (~${task.calDaysNeeded} werkdag(en) à ${task.calendarInfo.hoursPerDay}u)"
-                     class="gantt-bar absolute h-11 rounded-xl px-2.5 py-1 flex flex-col justify-between cursor-grab active:cursor-grabbing select-none shadow-md transition-opacity ${barBgClass} ${conflictClass}">
+                     class="gantt-bar absolute h-11 rounded-xl px-2.5 py-1 flex flex-col justify-between cursor-grab active:cursor-grabbing select-none shadow-md transition-opacity ${barBgClass} ${conflictClass} ${selectedBarRing}">
                   <div class="absolute bottom-0 left-0 h-1 bg-white/85 rounded-bl-xl transition-all" style="width: ${task.progress}%"></div>
 
                   <div class="flex items-center justify-between gap-1 text-[10px] font-mono font-bold leading-none">
@@ -1914,8 +2225,17 @@
       container.innerHTML = `
         <div style="min-width: ${leftColWidth + timelineWidth}px">
           <div class="flex sticky top-0 z-30 border-b border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800">
-            <div style="width: ${leftColWidth}px" class="sticky left-0 z-40 shrink-0 px-3.5 py-2 bg-slate-100 dark:bg-slate-800 border-r border-slate-300 dark:border-slate-700 flex items-center justify-between">
-              <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">Order / Activiteit</span>
+            <div style="width: ${leftColWidth}px" class="sticky left-0 z-40 shrink-0 pr-3.5 pl-2.5 py-2 bg-slate-100 dark:bg-slate-800 border-r border-slate-300 dark:border-slate-700 flex items-center justify-between gap-2">
+              <label class="flex items-center gap-2.5 cursor-pointer select-none" title="Selecteer of deselecteer alle zichtbare orders/taken in de Gantt">
+                <span class="flex items-center justify-center w-6">
+                  <input type="checkbox"
+                         id="ganttMasterSelectCheckbox"
+                         ${allVisibleSelected ? 'checked' : ''}
+                         onchange="toggleSelectAllVisible(this.checked)"
+                         class="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-rose-600 focus:ring-rose-500 bg-white dark:bg-slate-800 cursor-pointer">
+                </span>
+                <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">Order / Activiteit</span>
+              </label>
               <span class="text-[11px] font-mono text-slate-500">${filtered.length} taken • ${totalDays}d</span>
             </div>
             <div class="flex flex-col">
@@ -1926,6 +2246,11 @@
           ${bodyHTML}
         </div>
       `;
+
+      const masterCb = document.getElementById('ganttMasterSelectCheckbox');
+      if (masterCb) {
+        masterCb.indeterminate = someVisibleSelected;
+      }
     }
 
     function setAllOrdersExpanded(expand) {
@@ -2582,14 +2907,184 @@
       showToast('Taak verwijderd');
     }
 
+    function isAnyFilterActive() {
+      const q = document.getElementById('searchInput')?.value.trim() || '';
+      const ord = document.getElementById('orderFilter')?.value || 'ALL';
+      const con = document.getElementById('contractorFilter')?.value || 'ALL';
+      const ptw = document.getElementById('ptwFilter')?.value || 'ALL';
+      const crit = Boolean(document.getElementById('onlyCriticalCheckbox')?.checked);
+      return Boolean(q) || ord !== 'ALL' || con !== 'ALL' || ptw !== 'ALL' || crit;
+    }
+
+    function clearAllFilters() {
+      document.getElementById('searchInput').value = '';
+      document.getElementById('orderFilter').value = 'ALL';
+      document.getElementById('contractorFilter').value = 'ALL';
+      document.getElementById('ptwFilter').value = 'ALL';
+      document.getElementById('onlyCriticalCheckbox').checked = false;
+      renderAll();
+      showToast('Alle filters gewist');
+    }
+
+    function updateFilterBarIndicators(cpm) {
+      const filtered = getFilteredTasks(cpm);
+      const active = isAnyFilterActive();
+      const clearBtn = document.getElementById('clearFiltersBtn');
+      const exportLabel = document.getElementById('exportBtnLabel');
+
+      if (clearBtn) {
+        if (active) {
+          clearBtn.classList.remove('hidden');
+          clearBtn.classList.add('inline-flex');
+        } else {
+          clearBtn.classList.add('hidden');
+          clearBtn.classList.remove('inline-flex');
+        }
+      }
+
+      if (exportLabel) {
+        exportLabel.textContent = active
+          ? `Excel Export (${filtered.length}/${tasks.length})`
+          : `Excel Export (${filtered.length})`;
+      }
+    }
+
     function csvEscape(val) {
       const str = String(val ?? '');
       return `"${str.replace(/"/g, '""')}"`;
     }
 
+    function exportToExcel() {
+      document.getElementById('actionMenu').classList.add('hidden');
+      const cpm = calculateCriticalPath();
+      const filtered = getFilteredTasks(cpm);
+
+      if (filtered.length === 0) {
+        showToast('Geen taken binnen het huidige filter om te exporteren', true);
+        return;
+      }
+
+      if (typeof XLSX === 'undefined') {
+        exportToCSV();
+        return;
+      }
+
+      const activeFilter = isAnyFilterActive();
+
+      // Tabblad 1: Gefilterde Taken / Activiteiten Planning
+      const taskRows = filtered.map(t => {
+        const sFmt = formatShutdownTime(t.startHour);
+        const eFmt = formatShutdownTime(t.ef);
+        const predWo = t.predecessorId && cpm.enrichedMap.has(t.predecessorId)
+          ? `${cpm.enrichedMap.get(t.predecessorId).woNumber}${cpm.enrichedMap.get(t.predecessorId).actNumber ? '#' + cpm.enrichedMap.get(t.predecessorId).actNumber : ''}`
+          : '';
+
+        return {
+          'Rode Draad': t.isCritical ? 'JA' : 'NEE',
+          'SAP Order': t.woNumber,
+          'Activiteit': t.actNumber || '',
+          'Hoofdomschrijving Order': t.orderDescription || '',
+          'Omschrijving Operatie': t.name,
+          'Functieplaats': t.tag,
+          'Melding': t.melding || '',
+          'Revisie': t.revisie || '',
+          'Contractor / Werkplek': t.contractor,
+          'Kalender (d/wk)': Number(t.calendarInfo.daysPerWeek),
+          'Kalender (u/dag)': Number(t.calendarInfo.hoursPerDay),
+          'Voorganger': predWo,
+          'Startdatum': sFmt.dateISO,
+          'Startuur': sFmt.hh,
+          'Doorlooptijd (u)': Number(t.duration),
+          'Effectief Einde': `${eFmt.dateISO} ${eFmt.hh}`,
+          'Speling (u)': Number(t.slack),
+          'PTW / Vergunning': t.ptwNumber,
+          'PTW Status': t.ptwStatus,
+          'Voortgang (%)': Number(t.progress),
+          'Uitvoeringsstatus': t.status
+        };
+      });
+
+      const wsTasks = XLSX.utils.json_to_sheet(taskRows);
+      wsTasks['!cols'] = [
+        { wch: 12 }, { wch: 13 }, { wch: 10 }, { wch: 34 }, { wch: 40 },
+        { wch: 20 }, { wch: 13 }, { wch: 12 }, { wch: 20 }, { wch: 14 },
+        { wch: 14 }, { wch: 15 }, { wch: 13 }, { wch: 10 }, { wch: 15 },
+        { wch: 18 }, { wch: 12 }, { wch: 16 }, { wch: 24 }, { wch: 14 }, { wch: 16 }
+      ];
+
+      // Tabblad 2: Samenvatting per SAP Order (uitsluitend van de gefilterde selectie)
+      const orderGroups = new Map();
+      filtered.forEach(t => {
+        if (!orderGroups.has(t.woNumber)) {
+          orderGroups.set(t.woNumber, []);
+        }
+        orderGroups.get(t.woNumber).push(t);
+      });
+
+      const orderSummaryRows = Array.from(orderGroups.entries()).map(([ordNum, items]) => {
+        const minStart = Math.min(...items.map(x => x.startHour));
+        const maxEnd = Math.max(...items.map(x => x.ef));
+        const totalHrs = items.reduce((s, x) => s + Number(x.duration || 0), 0);
+        const avgProg = Math.round(items.reduce((s, x) => s + Number(x.progress || 0), 0) / items.length);
+        return {
+          'SAP Order': ordNum,
+          'Hoofdomschrijving Order': items[0].orderDescription || items[0].name,
+          'Functieplaats': items[0].tag,
+          'Melding': items[0].melding || '',
+          'Revisie': items[0].revisie || '',
+          'Aantal Taken (in filter)': items.length,
+          'Totaal Uren': totalHrs,
+          'Eerste Start': `${formatShutdownTime(minStart).dateISO} ${formatShutdownTime(minStart).hh}`,
+          'Laatste Einde': `${formatShutdownTime(maxEnd).dateISO} ${formatShutdownTime(maxEnd).hh}`,
+          'Bevat Rode Draad': items.some(x => x.isCritical) ? 'JA' : 'NEE',
+          'Gem. Voortgang (%)': avgProg
+        };
+      });
+
+      const wsOrders = XLSX.utils.json_to_sheet(orderSummaryRows);
+      wsOrders['!cols'] = [
+        { wch: 14 }, { wch: 38 }, { wch: 20 }, { wch: 14 }, { wch: 12 },
+        { wch: 22 }, { wch: 13 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 }
+      ];
+
+      // Tabblad 3: Filterverantwoording
+      const filterInfoRows = [
+        { 'Parameter': 'Exportstatus', 'Waarde': activeFilter ? 'GEFILTERDE SELECTIE' : 'VOLLEDIGE PLANNING' },
+        { 'Parameter': 'Geëxporteerde taken', 'Waarde': `${filtered.length} van ${tasks.length}` },
+        { 'Parameter': 'Geëxporteerde SAP-orders', 'Waarde': `${orderGroups.size}` },
+        { 'Parameter': 'Zoekveld', 'Waarde': document.getElementById('searchInput').value.trim() || '(geen)' },
+        { 'Parameter': 'SAP Order filter', 'Waarde': document.getElementById('orderFilter').value },
+        { 'Parameter': 'Contractor filter', 'Waarde': document.getElementById('contractorFilter').value },
+        { 'Parameter': 'PTW-status filter', 'Waarde': document.getElementById('ptwFilter').value },
+        { 'Parameter': 'Alleen Rode Draad', 'Waarde': document.getElementById('onlyCriticalCheckbox').checked ? 'JA' : 'NEE' }
+      ];
+      const wsFilter = XLSX.utils.json_to_sheet(filterInfoRows);
+      wsFilter['!cols'] = [{ wch: 26 }, { wch: 36 }];
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, wsTasks, 'Taken_Planning');
+      XLSX.utils.book_append_sheet(wb, wsOrders, 'Orders_Samenvatting');
+      XLSX.utils.book_append_sheet(wb, wsFilter, 'Filter_Info');
+
+      const suffix = activeFilter ? 'Gefilterd' : 'Volledig';
+      XLSX.writeFile(wb, `STO_SAP_Planning_${suffix}.xlsx`);
+
+      showToast(activeFilter
+        ? `Excel geëxporteerd met actief filter (${filtered.length} van ${tasks.length} taken)`
+        : `Volledige planning geëxporteerd naar Excel (${filtered.length} taken)`);
+    }
+
     function exportToCSV() {
       document.getElementById('actionMenu').classList.add('hidden');
       const cpm = calculateCriticalPath();
+      const filtered = getFilteredTasks(cpm);
+
+      if (filtered.length === 0) {
+        showToast('Geen taken binnen het huidige filter om te exporteren', true);
+        return;
+      }
+
+      const activeFilter = isAnyFilterActive();
       const headers = [
         'Rode_Draad',
         'SAP_Order',
@@ -2610,45 +3105,46 @@
         'Status'
       ];
 
-      const rows = Array.from(cpm.enrichedMap.values())
-        .sort((a, b) => a.es - b.es)
-        .map(t => {
-          const sFmt = formatShutdownTime(t.startHour);
-          const eFmt = formatShutdownTime(t.ef);
-          return [
-            t.isCritical ? 'JA' : 'NEE',
-            csvEscape(t.woNumber),
-            csvEscape(t.actNumber || ''),
-            csvEscape(t.orderDescription || ''),
-            csvEscape(t.name),
-            csvEscape(t.tag),
-            csvEscape(t.contractor),
-            t.calendarInfo.daysPerWeek,
-            t.calendarInfo.hoursPerDay,
-            csvEscape(sFmt.dateISO),
-            csvEscape(sFmt.hh),
-            t.duration,
-            csvEscape(`${eFmt.dateISO} ${eFmt.hh}`),
-            t.slack,
-            csvEscape(t.ptwStatus),
-            t.progress,
-            csvEscape(t.status)
-          ].join(';');
-        });
+      const rows = filtered.map(t => {
+        const sFmt = formatShutdownTime(t.startHour);
+        const eFmt = formatShutdownTime(t.ef);
+        return [
+          t.isCritical ? 'JA' : 'NEE',
+          csvEscape(t.woNumber),
+          csvEscape(t.actNumber || ''),
+          csvEscape(t.orderDescription || ''),
+          csvEscape(t.name),
+          csvEscape(t.tag),
+          csvEscape(t.contractor),
+          t.calendarInfo.daysPerWeek,
+          t.calendarInfo.hoursPerDay,
+          csvEscape(sFmt.dateISO),
+          csvEscape(sFmt.hh),
+          t.duration,
+          csvEscape(`${eFmt.dateISO} ${eFmt.hh}`),
+          t.slack,
+          csvEscape(t.ptwStatus),
+          t.progress,
+          csvEscape(t.status)
+        ].join(';');
+      });
 
       const csvString = '\uFEFF' + [headers.join(';'), ...rows].join('\r\n');
       const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
 
+      const suffix = activeFilter ? 'Gefilterd' : 'Volledig';
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', 'STO_SAP_Orders_Taken_Planning.csv');
+      link.setAttribute('download', `STO_SAP_Orders_Taken_${suffix}.csv`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-      showToast('CSV-bestand veilig geëxporteerd');
+      showToast(activeFilter
+        ? `CSV geëxporteerd met actief filter (${filtered.length} van ${tasks.length} taken)`
+        : `CSV-bestand geëxporteerd (${filtered.length} taken)`);
     }
 
     function toggleActionMenu() {
@@ -2665,6 +3161,8 @@
     }
 
     function executeResetDemo() {
+      selectedTaskIds.clear();
+      lastSelectedRowIndex = null;
       contractorCalendars = getDefaultContractorCalendars();
       saveCalendars();
       tasks = buildTasksFromSapSeed(SAP_SEED_ORDERS);
@@ -2751,9 +3249,11 @@
     });
 
     function renderAll() {
+      sanitizeSelection();
       const cpm = calculateCriticalPath();
       lastCpmResult = cpm;
       updateFilterDropdowns();
+      updateFilterBarIndicators(cpm);
       renderDashboardAndChain(cpm);
       renderGantt(cpm);
       renderOrdersAccordion(cpm);
