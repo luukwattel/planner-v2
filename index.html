@@ -1,0 +1,2773 @@
+<!DOCTYPE html>
+<html lang="nl" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>STO Control — Shutdown &amp; Turnaround Planner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @keyframes pulse-red-border {
+      0%, 100% {
+        box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.85), 0 0 14px rgba(239, 68, 68, 0.45);
+      }
+      50% {
+        box-shadow: 0 0 0 3px rgba(239, 68, 68, 1), 0 0 22px rgba(239, 68, 68, 0.75);
+      }
+    }
+    .critical-path-bar {
+      animation: pulse-red-border 2.2s infinite ease-in-out;
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(220, 38, 38, 0.95),
+        rgba(220, 38, 38, 0.95) 10px,
+        rgba(185, 28, 28, 0.98) 10px,
+        rgba(185, 28, 28, 0.98) 20px
+      );
+    }
+    .conflict-ring {
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.95), 0 0 14px rgba(245, 158, 11, 0.45) !important;
+    }
+    .gantt-scroll::-webkit-scrollbar {
+      height: 10px;
+      width: 10px;
+    }
+    .gantt-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.1);
+    }
+    .dark .gantt-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+    }
+    .gantt-scroll::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.4);
+      border-radius: 5px;
+    }
+    .gantt-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.7);
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-red-500 selection:text-white">
+
+  <!-- TOP CONTROL BAR -->
+  <header class="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-sm">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-red-600 to-amber-600 flex items-center justify-center text-white shadow-lg shadow-red-600/20">
+            <i class="fa-solid fa-industry text-lg"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="headerRevisionBadge" class="text-[11px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">26TS-002</span>
+              <h1 id="headerProjectTitle" class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">STO Control — Orders &amp; Activiteiten Planner</h1>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">SAP Orders &amp; Taken Import • Kritiek Pad (Rode Draad), Werkkalenders &amp; PTW</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          <button id="rodeDraadToggleBtn" onclick="toggleRodeDraadMode()" class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all border shadow-sm bg-red-600 text-white border-red-500 shadow-red-600/30">
+            <span class="relative flex h-2.5 w-2.5">
+              <span id="rdPing" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-white"></span>
+            </span>
+            <span>Rode Draad: AAN</span>
+          </button>
+
+          <button onclick="openSapImportModal()" class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-sm transition-all active:scale-95">
+            <i class="fa-solid fa-file-excel"></i>
+            <span>SAP Import</span>
+          </button>
+
+          <button onclick="openCalendarsModal()" class="flex items-center gap-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all">
+            <i class="fa-solid fa-calendar-week text-amber-500"></i>
+            <span class="hidden md:inline">Kalenders</span>
+          </button>
+
+          <button onclick="openTaskModal()" class="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition-all active:scale-95">
+            <i class="fa-solid fa-plus"></i>
+            <span>Nieuwe Taak</span>
+          </button>
+
+          <div class="relative">
+            <button onclick="toggleActionMenu()" id="actionMenuBtn" title="Opties & Export" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition-colors">
+              <i class="fa-solid fa-sliders"></i>
+            </button>
+            <div id="actionMenu" class="hidden absolute right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-slate-800 shadow-2xl border border-slate-200 dark:border-slate-700 py-2 z-50">
+              <button onclick="openSapImportModal()" class="w-full text-left px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2.5">
+                <i class="fa-solid fa-file-excel text-emerald-500 w-4"></i>
+                <span>Importeer SAP Orders + Taken (.xlsx)</span>
+              </button>
+              <button onclick="openCalendarsModal()" class="w-full text-left px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2.5">
+                <i class="fa-solid fa-calendar-week text-amber-500 w-4"></i>
+                <span>Contractor werkkalenders instellen</span>
+              </button>
+              <button onclick="autoScheduleFromDependencies()" class="w-full text-left px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2.5">
+                <i class="fa-solid fa-wand-magic-sparkles text-indigo-500 w-4"></i>
+                <span>Sluit ketentijden strak aan</span>
+              </button>
+              <button onclick="resolveConflictsOnly()" class="w-full text-left px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2.5">
+                <i class="fa-solid fa-link text-amber-500 w-4"></i>
+                <span>Herstel alleen keten-overlaps</span>
+              </button>
+              <button onclick="exportToCSV()" class="w-full text-left px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2.5">
+                <i class="fa-solid fa-file-csv text-emerald-500 w-4"></i>
+                <span>Exporteer planning (CSV / Excel)</span>
+              </button>
+              <div class="my-1 border-t border-slate-100 dark:border-slate-700"></div>
+              <button onclick="requestResetDemo()" class="w-full text-left px-4 py-2.5 text-xs font-medium text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 flex items-center gap-2.5">
+                <i class="fa-solid fa-rotate-left w-4"></i>
+                <span>Herstel SAP demo-data</span>
+              </button>
+            </div>
+          </div>
+
+          <button onclick="toggleTheme()" title="Wissel licht/donker thema" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition-colors">
+            <i class="fa-solid fa-moon dark:hidden"></i>
+            <i class="fa-solid fa-sun hidden dark:inline text-amber-400"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- HOOFDCONTAINER -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- KPI DASHBOARD HEADER -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
+        <div class="flex items-start justify-between">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Totale Doorlooptijd</span>
+            <div class="mt-1.5 flex items-baseline gap-2">
+              <span id="kpiTotalHours" class="text-2xl sm:text-3xl font-extrabold font-mono text-slate-900 dark:text-white">0u</span>
+              <span id="kpiTotalDays" class="text-xs font-semibold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/60 px-2 py-0.5 rounded-md border border-red-200 dark:border-red-900">0.0 dagen</span>
+            </div>
+          </div>
+          <div class="w-9 h-9 rounded-xl bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center">
+            <i class="fa-solid fa-route"></i>
+          </div>
+        </div>
+        <p id="kpiCriticalCount" class="text-xs text-slate-500 dark:text-slate-400 mt-2.5 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-red-500"></span>
+          <span>Bepaald door 0 Rode Draad taken</span>
+        </p>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="flex items-start justify-between">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Voortgang Rode Draad</span>
+            <div class="mt-1.5 flex items-baseline gap-2">
+              <span id="kpiCriticalProgress" class="text-2xl sm:text-3xl font-extrabold font-mono text-slate-900 dark:text-white">0%</span>
+              <span id="kpiOverallProgress" class="text-xs text-slate-500 dark:text-slate-400">(Totaal: 0%)</span>
+            </div>
+          </div>
+          <div class="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <i class="fa-solid fa-gauge-high"></i>
+          </div>
+        </div>
+        <div class="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full mt-3 overflow-hidden">
+          <div id="kpiCriticalBar" class="bg-gradient-to-r from-red-500 to-emerald-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div id="kpiPtwCard" class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm transition-colors">
+        <div class="flex items-start justify-between">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Vergunningen (PTW)</span>
+            <div class="mt-1.5 flex items-baseline gap-2">
+              <span id="kpiPtwOpen" class="text-2xl sm:text-3xl font-extrabold font-mono text-slate-900 dark:text-white">0</span>
+              <span class="text-xs text-slate-500 dark:text-slate-400">nog niet vrijgegeven</span>
+            </div>
+          </div>
+          <div id="kpiPtwIconBox" class="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+            <i class="fa-solid fa-file-shield"></i>
+          </div>
+        </div>
+        <p id="kpiPtwWarning" class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-2.5 truncate">
+          Alle kritieke vergunningen gecontroleerd
+        </p>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="flex items-start justify-between">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">SAP Orders &amp; Taken</span>
+            <div class="mt-1.5 flex items-baseline gap-2">
+              <span id="kpiTotalWo" class="text-2xl sm:text-3xl font-extrabold font-mono text-slate-900 dark:text-white">0</span>
+              <span id="kpiOrdersSummary" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 rounded-md">0 orders</span>
+            </div>
+          </div>
+          <div class="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+            <i class="fa-solid fa-layer-group"></i>
+          </div>
+        </div>
+        <div id="kpiDelayedBadge" class="text-xs text-slate-500 dark:text-slate-400 mt-2.5 flex items-center gap-1.5">
+          <i class="fa-solid fa-circle-check text-emerald-500"></i>
+          <span>Geen vertraagde taken</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- WAARSCHUWINGSBANNER KETEN-CONFLICT -->
+    <section id="conflictBanner" class="hidden bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700/70 rounded-2xl p-3.5 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-start sm:items-center gap-3">
+          <div class="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+          </div>
+          <div>
+            <p id="conflictBannerTitle" class="text-xs sm:text-sm font-extrabold text-amber-900 dark:text-amber-200">Keten-overlap gedetecteerd</p>
+            <p class="text-xs text-amber-800/90 dark:text-amber-300/80">Eén of meer taken staan gepland vóórdat hun voorganger gereed is. Het gestippelde kader op de Gantt toont het effectieve uitvoeringsvenster.</p>
+          </div>
+        </div>
+        <button onclick="resolveConflictsOnly()" class="shrink-0 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm transition-colors flex items-center gap-2 self-start sm:self-auto">
+          <i class="fa-solid fa-wand-magic-sparkles"></i>
+          <span>Herstel keten-overlap direct</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- RODE DRAAD KETEN OVERZICHT BALK -->
+    <section id="rodeDraadBanner" class="bg-gradient-to-r from-red-950/90 via-slate-900 to-slate-900 text-white rounded-2xl p-4 border border-red-500/40 shadow-md">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 shrink-0">
+          <span class="px-2.5 py-1 rounded-lg bg-red-600 text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 shadow-sm">
+            <i class="fa-solid fa-fire-flame-curved"></i> Rode Draad Keten
+          </span>
+          <span class="text-xs text-slate-300 hidden sm:inline">Bepalend pad (0u speling):</span>
+        </div>
+        <div id="criticalChainFlow" class="flex flex-wrap items-center gap-1.5 text-xs overflow-x-auto py-0.5"></div>
+      </div>
+    </section>
+
+    <!-- FILTERBALK & WEERGAVE TABS -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+      <div class="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl w-full xl:w-auto">
+        <button onclick="switchView('gantt')" id="viewBtn-gantt" class="flex-1 xl:flex-none flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition-all">
+          <i class="fa-solid fa-bars-staggered text-red-500"></i>
+          <span>Gantt Tijdlijn</span>
+        </button>
+        <button onclick="switchView('orders')" id="viewBtn-orders" class="flex-1 xl:flex-none flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all">
+          <i class="fa-solid fa-folder-tree text-amber-500"></i>
+          <span>SAP Orders &amp; Subtaken</span>
+        </button>
+        <button onclick="switchView('table')" id="viewBtn-table" class="flex-1 xl:flex-none flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all">
+          <i class="fa-solid fa-table-list text-indigo-500"></i>
+          <span>Takenmatrix</span>
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="relative flex-1 sm:flex-initial min-w-[200px]">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+          <input type="text" id="searchInput" oninput="renderAll()" placeholder="Zoek order, act., functieplaats of taak..." class="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 text-xs font-medium outline-none transition-all">
+        </div>
+
+        <select id="orderFilter" onchange="renderAll()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 border border-transparent focus:border-indigo-500 outline-none max-w-[230px]">
+          <option value="ALL">Alle SAP Orders</option>
+        </select>
+
+        <select id="contractorFilter" onchange="renderAll()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 border border-transparent focus:border-indigo-500 outline-none">
+          <option value="ALL">Alle Contractors</option>
+        </select>
+
+        <select id="ptwFilter" onchange="renderAll()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 border border-transparent focus:border-indigo-500 outline-none">
+          <option value="ALL">Alle PTW-statussen</option>
+          <option value="Vrijgegeven">🟢 Vrijgegeven</option>
+          <option value="In aanvraag">🟡 In aanvraag</option>
+          <option value="Wacht op LOTO/Veiligstellen">🟠 Wacht op LOTO</option>
+          <option value="Niet gestart">⚪ Niet gestart</option>
+        </select>
+
+        <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 cursor-pointer select-none">
+          <input type="checkbox" id="onlyCriticalCheckbox" onchange="renderAll()" class="rounded text-red-600 focus:ring-red-500 bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600">
+          <span class="text-xs font-bold text-red-700 dark:text-red-400">Alleen Rode Draad</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- WEERGAVE 1: GANTT TIJDLIJN -->
+    <section id="section-gantt" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      <div class="px-4 py-3 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex flex-wrap items-center gap-4">
+          <span class="font-bold text-slate-700 dark:text-slate-200">Legenda:</span>
+          <span class="flex items-center gap-1.5">
+            <span class="w-4 h-3 rounded bg-red-600 border border-red-400 inline-block"></span>
+            <span class="font-semibold text-red-600 dark:text-red-400">Rode Draad (0u speling)</span>
+          </span>
+          <span class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+            <i class="fa-solid fa-sun text-amber-500"></i> Dagdienst (06:00 - 18:00)
+          </span>
+          <span class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+            <i class="fa-solid fa-moon text-indigo-400"></i> Nachtdienst (18:00 - 06:00)
+          </span>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-600 dark:text-slate-300">
+            <input type="checkbox" id="showLinksCheckbox" checked onchange="renderAll()" class="rounded text-indigo-600 focus:ring-indigo-500">
+            <span class="font-medium">Ketenpijlen</span>
+          </label>
+        </div>
+        <div class="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+          <i class="fa-solid fa-arrows-left-right"></i>
+          <span>Tip: Sleep een taakbalk horizontaal om datum &amp; starttijd te verschuiven</span>
+        </div>
+      </div>
+      <div class="overflow-x-auto gantt-scroll relative" id="ganttContainer"></div>
+    </section>
+
+    <!-- WEERGAVE 2: SAP ORDERS & SUBTAKEN -->
+    <section id="section-orders" class="hidden space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 rounded-2xl px-4 py-3 border border-slate-200 dark:border-slate-800 shadow-sm text-xs">
+        <span class="font-bold text-slate-700 dark:text-slate-200">
+          <i class="fa-solid fa-folder-tree text-amber-500 mr-1.5"></i>
+          Hoofdorders (kolom C in <em>orders.XLSX</em>) met gekoppelde activiteiten (kolom B in <em>taken.XLSX</em>)
+        </span>
+        <div class="flex items-center gap-2">
+          <button onclick="setAllOrdersExpanded(true)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold">Alles uitklappen</button>
+          <button onclick="setAllOrdersExpanded(false)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold">Alles inklappen</button>
+        </div>
+      </div>
+      <div id="ordersAccordionContainer" class="space-y-3"></div>
+    </section>
+
+    <!-- WEERGAVE 3: TAKENMATRIX (TABEL) -->
+    <section id="section-table" class="hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <th class="py-3.5 px-3 text-center w-14">Pad</th>
+              <th class="py-3.5 px-3">Order / Act.</th>
+              <th class="py-3.5 px-3">PTW / Status</th>
+              <th class="py-3.5 px-3">Activiteit &amp; Functieplaats</th>
+              <th class="py-3.5 px-3">Contractor</th>
+              <th class="py-3.5 px-3">Startdatum &amp; Tijd</th>
+              <th class="py-3.5 px-3 text-right">Duur</th>
+              <th class="py-3.5 px-3">Eind (Eff.)</th>
+              <th class="py-3.5 px-3 text-right">Speling</th>
+              <th class="py-3.5 px-3 w-44">Voortgang &amp; Status</th>
+              <th class="py-3.5 px-3 text-right">Acties</th>
+            </tr>
+          </thead>
+          <tbody id="tasksTableBody" class="divide-y divide-slate-100 dark:divide-slate-800 text-xs"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: SAP ORDERS + TAKEN IMPORTEREN -->
+  <div id="sapImportModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center">
+            <i class="fa-solid fa-file-excel text-sm"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900 dark:text-white">SAP Orders &amp; Taken Importeren</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Koppelt orders (kolom C: Order) aan subtaken/activiteiten (kolom B: Order)</p>
+          </div>
+        </div>
+        <button onclick="closeSapImportModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-800 transition-colors">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100">1. Document Orders (.xlsx)</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">Kol. C = Order</span>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Hoofdomschrijving, Basisstarttermijn, Functieplaats, Melding &amp; Revisie.</p>
+            <input type="file" id="sapOrdersFileInput" accept=".xlsx,.xls,.csv" onchange="handleSapFileSelected()" class="block w-full text-xs text-slate-600 dark:text-slate-300 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 cursor-pointer">
+            <div id="sapOrdersStatus" class="text-[11px] font-mono text-slate-500 dark:text-slate-400">Nog geen bestand gekozen</div>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100">2. Document Taken (.xlsx)</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">Kol. B = Order</span>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Subtaken/activiteiten (Activiteit, Werkplek, Omschrijving operatie) per order.</p>
+            <input type="file" id="sapTakenFileInput" accept=".xlsx,.xls,.csv" onchange="handleSapFileSelected()" class="block w-full text-xs text-slate-600 dark:text-slate-300 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-600 file:text-white hover:file:bg-emerald-500 cursor-pointer">
+            <div id="sapTakenStatus" class="text-[11px] font-mono text-slate-500 dark:text-slate-400">Nog geen bestand gekozen</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/60">
+          <div>
+            <label for="sapDefaultDuration" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Standaard duur per activiteit (uren)</label>
+            <input type="number" id="sapDefaultDuration" min="1" max="240" value="4" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-xs font-bold outline-none">
+            <p class="text-[10px] text-slate-400 mt-1">Gebruikt wanneer de SAP-export geen aparte urenkolom bevat.</p>
+          </div>
+          <div class="space-y-2.5 pt-1">
+            <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
+              <input type="checkbox" id="sapChainActivitiesCheckbox" checked class="rounded text-indigo-600">
+              <span>Koppel activiteiten per order opeenvolgend (keten)</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
+              <input type="checkbox" id="sapUseBasisDateCheckbox" checked class="rounded text-indigo-600">
+              <span>Gebruik Basisstarttermijn uit orders als startdatum</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="sapPreviewBox" class="hidden p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/35 border border-indigo-200 dark:border-indigo-800/60 text-xs">
+          <div class="font-bold text-indigo-900 dark:text-indigo-200 mb-1">Koppelingsvoorvertoning</div>
+          <div id="sapPreviewText" class="text-indigo-800 dark:text-indigo-300 space-y-0.5"></div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2.5">
+          <button type="button" onclick="closeSapImportModal()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Annuleren</button>
+          <button type="button" onclick="executeSapImport()" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/20 flex items-center gap-2">
+            <i class="fa-solid fa-upload"></i>
+            <span>Importeer in planning</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONTRACTOR WERKALENDERS INSTELLEN -->
+  <div id="calendarsModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-3xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center">
+            <i class="fa-solid fa-calendar-week text-sm"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Contractor Werkkalenders</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Stel per contractor het aantal werkdagen per week en uren per werkdag in (bijv. 5×8u, 5×10u of 7×12u)</p>
+          </div>
+        </div>
+        <button onclick="closeCalendarsModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-800 transition-colors">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+        <div class="flex flex-wrap items-end gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+          <div class="flex-1 min-w-[180px]">
+            <label for="newCalContractorName" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Contractor / Werkplek toevoegen</label>
+            <input type="text" id="newCalContractorName" placeholder="Bijv. Mammoet of WTB-01" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold outline-none">
+          </div>
+          <div class="w-28">
+            <label for="newCalDaysPerWeek" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Dagen / week</label>
+            <select id="newCalDaysPerWeek" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold outline-none">
+              <option value="5" selected>5 dagen (Ma-Vr)</option>
+              <option value="6">6 dagen (Ma-Za)</option>
+              <option value="7">7 dagen (Ma-Zo)</option>
+            </select>
+          </div>
+          <div class="w-28">
+            <label for="newCalHoursPerDay" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Uren / dag</label>
+            <input type="number" id="newCalHoursPerDay" min="1" max="24" step="0.5" value="8" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold outline-none">
+          </div>
+          <div class="w-28">
+            <label for="newCalStartHour" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Startuur</label>
+            <input type="number" id="newCalStartHour" min="0" max="23" step="1" value="7" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold outline-none">
+          </div>
+          <button type="button" onclick="addNewContractorCalendar()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm">
+            <i class="fa-solid fa-plus mr-1"></i>Toevoegen
+          </button>
+        </div>
+
+        <div id="calendarsListContainer" class="space-y-2.5"></div>
+      </div>
+
+      <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+        <button type="button" onclick="resetDefaultCalendars()" class="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-700">
+          Standaard kalenders herstellen
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeCalendarsModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Sluiten</button>
+          <button type="button" onclick="saveCalendarsFromModal()" class="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-md">
+            Kalenders Opslaan
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TAAK TOEVOEGEN / BEWERKEN (MET DATUMKIEZER) -->
+  <div id="taskModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-red-600 text-white flex items-center justify-center">
+            <i class="fa-solid fa-wrench text-sm"></i>
+          </div>
+          <h3 id="modalTitle" class="text-base font-extrabold text-slate-900 dark:text-white">Taak / Activiteit Beheren</h3>
+        </div>
+        <button onclick="closeTaskModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-800 transition-colors">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <form id="taskForm" onsubmit="saveTask(event)" class="p-6 space-y-4">
+        <input type="hidden" id="taskId">
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label for="woNumber" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">SAP Ordernummer *</label>
+            <input type="text" id="woNumber" required placeholder="Bijv. 4015777" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-sm font-semibold focus:border-indigo-500 outline-none">
+          </div>
+          <div>
+            <label for="actNumberInput" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Activiteit nr.</label>
+            <input type="text" id="actNumberInput" placeholder="Bijv. 10" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-sm focus:border-indigo-500 outline-none">
+          </div>
+          <div>
+            <label for="equipmentTag" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Functieplaats / Tag *</label>
+            <input type="text" id="equipmentTag" required placeholder="Bijv. NL01 1ETG95" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-sm focus:border-indigo-500 outline-none">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="orderDescInput" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Hoofdomschrijving Order</label>
+            <input type="text" id="orderDescInput" placeholder="Bijv. Terugslagklepjes defect" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:border-indigo-500 outline-none">
+          </div>
+          <div>
+            <label for="taskName" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Omschrijving operatie / Taak *</label>
+            <input type="text" id="taskName" required placeholder="Bijv. LOTO BUITENBEDRIJFSTELLING" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:border-indigo-500 outline-none">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/60">
+          <div>
+            <label for="ptwNumber" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Werkvergunning / Melding *</label>
+            <input type="text" id="ptwNumber" required placeholder="Bijv. PTW-4015777" class="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-sm focus:border-indigo-500 outline-none">
+          </div>
+          <div>
+            <label for="ptwStatus" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Status Werkvergunning</label>
+            <select id="ptwStatus" class="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:border-indigo-500 outline-none">
+              <option value="Vrijgegeven">🟢 Vrijgegeven (Gereed voor uitvoering)</option>
+              <option value="In aanvraag">🟡 In aanvraag</option>
+              <option value="Wacht op LOTO/Veiligstellen">🟠 Wacht op LOTO / Veiligstellen</option>
+              <option value="Niet gestart">⚪ Niet gestart</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="contractor" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Contractor / Werkplek</label>
+            <input type="text" id="contractor" list="contractorList" required placeholder="Kies of typ contractor/werkplek..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:border-indigo-500 outline-none">
+            <datalist id="contractorList"></datalist>
+            <p id="modalContractorCalHint" class="text-[10px] font-mono text-amber-600 dark:text-amber-400 mt-1"></p>
+          </div>
+          <div>
+            <label for="predecessorId" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Afhankelijk van (Voorganger taak)</label>
+            <select id="predecessorId" onchange="onPredecessorSelectChange()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:border-indigo-500 outline-none">
+              <option value="">-- Geen voorganger (Startpunt) --</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label for="startDateInput" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Startdatum *</label>
+            <input type="date" id="startDateInput" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-sm font-semibold focus:border-indigo-500 outline-none">
+          </div>
+          <div>
+            <label for="startHourOfDay" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Starttijd (Uur / Shift)</label>
+            <select id="startHourOfDay" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-mono focus:border-indigo-500 outline-none"></select>
+          </div>
+          <div>
+            <label for="durationHours" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Doorlooptijd (uren) *</label>
+            <input type="number" id="durationHours" min="1" max="1000" step="1" value="4" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-sm font-bold focus:border-indigo-500 outline-none">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="execStatus" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Uitvoeringsstatus</label>
+            <select id="execStatus" onchange="syncProgressWithStatus()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:border-indigo-500 outline-none">
+              <option value="Niet gestart">Niet gestart</option>
+              <option value="In uitvoering">In uitvoering</option>
+              <option value="Vertraagd">⚠️ Vertraagd</option>
+              <option value="Gereed">✅ Gereed</option>
+            </select>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              <label for="progressPct">Voortgang (%)</label>
+              <span id="progressLabel" class="font-mono text-indigo-600 dark:text-indigo-400">0%</span>
+            </div>
+            <input type="range" id="progressPct" min="0" max="100" step="5" value="0" oninput="document.getElementById('progressLabel').textContent = this.value + '%'" class="w-full accent-indigo-600 mt-2 cursor-pointer">
+          </div>
+        </div>
+
+        <div class="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+          <button type="button" id="deleteTaskBtn" onclick="deleteTask()" class="hidden px-4 py-2.5 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50 transition-colors">
+            <i class="fa-solid fa-trash-can mr-1.5"></i>Verwijderen
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" onclick="closeTaskModal()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+              Annuleren
+            </button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-600/20 transition-all">
+              Taak Opslaan
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- BEVESTIGINGSMODAL RESET -->
+  <div id="resetModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-sm w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl text-center">
+      <div class="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-950/70 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto mb-4">
+        <i class="fa-solid fa-rotate-left text-xl"></i>
+      </div>
+      <h3 class="text-base font-extrabold text-slate-900 dark:text-white">SAP demo-data herstellen?</h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Huidige taken en wijzigingen worden vervangen door de 15 SAP-orders en 62 activiteiten uit je voorbeeldbestanden.</p>
+      <div class="flex items-center gap-3 mt-6">
+        <button onclick="closeResetModal()" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300">Annuleren</button>
+        <button onclick="executeResetDemo()" class="flex-1 py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-xs font-bold text-white">Herstellen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATIE -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-slate-900 dark:bg-slate-800 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-3 text-xs font-semibold">
+      <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-sm"></i>
+      <span id="toastText">Opgeslagen</span>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'sto_control_sap_tasks_v2';
+    const CALENDARS_KEY = 'sto_control_contractor_calendars_v1';
+    const THEME_KEY = 'sto_control_theme';
+    const MIN_DAYS = 7;
+    const HOUR_WIDTH_PX = 16;
+    const ROW_HEIGHT_PX = 76;
+    const MS_PER_HOUR = 3600 * 1000;
+    const MS_PER_DAY = 24 * MS_PER_HOUR;
+
+    let tasks = [];
+    let contractorCalendars = {};
+    let rodeDraadActive = true;
+    let currentView = 'gantt';
+    let lastCpmResult = null;
+    let lastFilteredGanttTasks = [];
+    let expandedOrders = new Set();
+
+    let parsedSapOrdersRows = [];
+    let parsedSapTakenRows = [];
+
+    let timelineOriginMs = Date.UTC(2026, 3, 14, 0, 0, 0);
+
+    function getDefaultContractorCalendars() {
+      return {
+        'OPR': { daysPerWeek: 7, hoursPerDay: 12, startHour: 6 },
+        'MTD': { daysPerWeek: 5, hoursPerDay: 8, startHour: 7 },
+        'ETD': { daysPerWeek: 5, hoursPerDay: 8, startHour: 7 },
+        'EXT': { daysPerWeek: 5, hoursPerDay: 10, startHour: 7 },
+        'GEN': { daysPerWeek: 5, hoursPerDay: 8, startHour: 8 },
+        'Eigen Dienst (Operations)': { daysPerWeek: 7, hoursPerDay: 12, startHour: 6 },
+        'Stork': { daysPerWeek: 5, hoursPerDay: 10, startHour: 7 },
+        'Bilfinger': { daysPerWeek: 5, hoursPerDay: 8, startHour: 7 },
+        'Mourik': { daysPerWeek: 5, hoursPerDay: 10, startHour: 7 },
+        'Mammoet': { daysPerWeek: 5, hoursPerDay: 10, startHour: 7 },
+        'Spie': { daysPerWeek: 5, hoursPerDay: 8, startHour: 8 },
+        'Applus+ RTD': { daysPerWeek: 5, hoursPerDay: 8, startHour: 8 }
+      };
+    }
+
+    function getContractorCalendar(name) {
+      const key = (name || '').trim();
+      if (contractorCalendars[key]) return contractorCalendars[key];
+      const upper = key.toUpperCase();
+      if (contractorCalendars[upper]) return contractorCalendars[upper];
+      return { daysPerWeek: 5, hoursPerDay: 8, startHour: 7 };
+    }
+
+    const SAP_SEED_ORDERS = [{"orderNumber": "4015777", "verantwWerkplek": "MTD", "melding": "10004804", "ordersoort": "ZPM1", "basisStart": "2026-04-14", "description": "Terugslagklepjes reiduverzending defect", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1ETG95 AA960", "sorteerveld": "115CAA1", "ptwStatus": "Wacht op LOTO/Veiligstellen", "activities": [{"actNumber": 10, "werkplek": "OPR", "name": "LOTO BUITENBEDRIJFSTELLING LUCHTLDG", "duration": 2}, {"actNumber": 20, "werkplek": "EXT", "name": "VERVANGEN 5x TERUGSLAGKLEPPEN VERZENDVAT", "duration": 4}, {"actNumber": 30, "werkplek": "GEN", "name": "CONTROLE MONTAGE & WERKING VAN DE TSK'S", "duration": 2}, {"actNumber": 40, "werkplek": "OPR", "name": "LOTO INBEDRIJFSTELLING LUCHTLDG", "duration": 2}]}, {"orderNumber": "4016384", "verantwWerkplek": "ETD", "melding": "10005672", "ordersoort": "ZPM1", "basisStart": "2026-07-04", "description": "Afwijking vuurhaarddruk CP002", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HBK10 CP002", "sorteerveld": "112BAA1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "ETD", "name": "Afwijking vuurhaarddruk CP002", "duration": 4}]}, {"orderNumber": "4016406", "verantwWerkplek": "EXT", "melding": "10005750", "ordersoort": "ZPM1", "basisStart": "2026-07-12", "description": "Oliepeil ID fan lijn 1", "prioriteit": 2, "revisie": "26TS-002", "functieplaats": "NL01 1HNC10 AN001", "sorteerveld": "114AAC1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "EXT", "name": "Oliepeil ID fan lijn 1", "duration": 4}, {"actNumber": 20, "werkplek": "EXT", "name": "VanMeer OR11261781 - Ondersteuning", "duration": 4}, {"actNumber": 30, "werkplek": "EXT", "name": "extra info, van meer navragen", "duration": 4}]}, {"orderNumber": "4016490", "verantwWerkplek": "EXT", "melding": "10005817", "ordersoort": "ZPM1", "basisStart": "2026-07-18", "description": "HD Bypass afsluiter luvo laat door", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1LBG20 AA030", "sorteerveld": "112AAF1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "EXT", "name": "HD Bypass afsluiter luvo laat door", "duration": 4}]}, {"orderNumber": "4016522", "verantwWerkplek": "MTD", "melding": "10005874", "ordersoort": "ZPM1", "basisStart": "2026-07-24", "description": "Rooster 21 L1 muurvast", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HHX21", "sorteerveld": "112AAD1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 20, "werkplek": "MTD", "name": "OPENEN LUIK 21", "duration": 2}, {"actNumber": 30, "werkplek": "MTD", "name": "AANBRENGEN VLOERPLAAT", "duration": 4}, {"actNumber": 40, "werkplek": "MTD", "name": "SCHOONMAKEN HOPPER 21", "duration": 4}, {"actNumber": 50, "werkplek": "MTD", "name": "INSPECTIE ROOSTERWAGEN", "duration": 2}, {"actNumber": 60, "werkplek": "MTD", "name": "HERSTELLEN ROOSTER 21", "duration": 6}, {"actNumber": 65, "werkplek": "MTD", "name": "VERVANGEN ROOSTER CILINDERS", "duration": 4}, {"actNumber": 70, "werkplek": "MTD", "name": "AFNAME WERKZAAMHEDEN", "duration": 2}, {"actNumber": 80, "werkplek": "MTD", "name": "VERWIJDEREN VLOERPLAAT", "duration": 4}, {"actNumber": 90, "werkplek": "MTD", "name": "SLUITEN LUIK 21", "duration": 2}]}, {"orderNumber": "4016545", "verantwWerkplek": "EXT", "melding": "10005951", "ordersoort": "ZPM1", "basisStart": "2026-07-29", "description": "Beide afsluiters drain SH3 laten door", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HAN54 AA710", "sorteerveld": "112BAA1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "EXT", "name": "Beide afsluiters drain SH3 laten door", "duration": 4}]}, {"orderNumber": "4016588", "verantwWerkplek": "MTD", "melding": "10005987", "ordersoort": "ZPM1", "basisStart": "2026-08-06", "description": "kettingtransporteur 2/3 trek as lekkage", "prioriteit": 1, "revisie": "26TS-002", "functieplaats": "NL01 1ETG01 AF001", "sorteerveld": "115CAA1", "ptwStatus": "Wacht op LOTO/Veiligstellen", "activities": [{"actNumber": 20, "werkplek": "MTD", "name": "VEILIGSTELLEN TRANSPORTEUR 2e/3e TREK", "duration": 2}, {"actNumber": 30, "werkplek": "MTD", "name": "SLUITEN SCHUIFAFSLUITER", "duration": 4}, {"actNumber": 40, "werkplek": "MTD", "name": "OPENEN TRANSPORTEUR 2e/3e TREK", "duration": 4}, {"actNumber": 50, "werkplek": "MTD", "name": "LEEGZUIGEN TRANSPORTEUR 2e/3e TREK", "duration": 4}, {"actNumber": 55, "werkplek": "MTD", "name": "KETTINGVERVANGEN 2e/3e trek", "duration": 6}, {"actNumber": 60, "werkplek": "MTD", "name": "KETTINGTRANSPORTEUR 2e/3e TREK HERSTELLE", "duration": 4}, {"actNumber": 70, "werkplek": "MTD", "name": "AFNAME WERKZAAMHEDEN", "duration": 2}, {"actNumber": 80, "werkplek": "MTD", "name": "SLUITEN TRANSPORTEUR 2e/3e TREK", "duration": 4}]}, {"orderNumber": "4016594", "verantwWerkplek": "MTD", "melding": "10005988", "ordersoort": "ZPM1", "basisStart": "2026-08-07", "description": "L1Pakking v/d vuurhaard deur controleren", "prioriteit": 2, "revisie": "26TS-002", "functieplaats": "NL01 1HBK", "sorteerveld": "112BAA1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "MTD", "name": "L1Pakking v/d vuurhaard deur controleren", "duration": 2}]}, {"orderNumber": "4016668", "verantwWerkplek": "MTD", "melding": "10006117", "ordersoort": "ZPM1", "basisStart": "2026-08-20", "description": "Hydrauliek lekkage rooster 21 rechts", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HHX21 AE002", "sorteerveld": "112AAD1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "MTD", "name": "Hydrauliek lekkage rooster 21 rechts", "duration": 4}, {"actNumber": 20, "werkplek": "MTD", "name": "zie WO4016522", "duration": 4}]}, {"orderNumber": "4016676", "verantwWerkplek": "MTD", "melding": "10006123", "ordersoort": "ZPM1", "basisStart": "2026-08-21", "description": "deur vergrendeling GDS L1 repareren", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HDA10 AT001", "sorteerveld": "112AAQ1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "MTD", "name": "deur vergrendeling GDS L1 repareren", "duration": 4}]}, {"orderNumber": "4016743", "verantwWerkplek": "MTD", "melding": "10006247", "ordersoort": "ZPM1", "basisStart": "2026-09-01", "description": "Scheur onder kettingtrans 2/3trek L1", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1ETG01 AF001", "sorteerveld": "115CAA1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "MTD", "name": "Scheur onder kettingtrans 2/3trek L1", "duration": 4}]}, {"orderNumber": "4016753", "verantwWerkplek": "EXT", "melding": "10006213", "ordersoort": "ZPM1", "basisStart": "2026-10-02", "description": "UIt bedrijf name ketel 1", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HBK10", "sorteerveld": "112BAA1", "ptwStatus": "Wacht op LOTO/Veiligstellen", "activities": [{"actNumber": 10, "werkplek": "OPR", "name": "Laatste hap afval", "duration": 4}, {"actNumber": 20, "werkplek": "OPR", "name": "Rooster leeg branden", "duration": 4}, {"actNumber": 30, "werkplek": "OPR", "name": "afkoelen ketel <400°C", "duration": 8}, {"actNumber": 40, "werkplek": "OPR", "name": "Branders uit", "duration": 4}, {"actNumber": 50, "werkplek": "OPR", "name": "Afkoelen ketel <50°C", "duration": 8}, {"actNumber": 60, "werkplek": "EXT", "name": "Offline EXPLOSIEFreinigen", "duration": 6}, {"actNumber": 70, "werkplek": "OPR", "name": "Rooster in LOTOC", "duration": 2}, {"actNumber": 75, "werkplek": "EXT", "name": "Veiligheidsreiniging", "duration": 4}, {"actNumber": 80, "werkplek": "OPR", "name": "Rooster uit LOTOC", "duration": 2}, {"actNumber": 90, "werkplek": "OPR", "name": "Rooster leeg draaien", "duration": 4}, {"actNumber": 100, "werkplek": "EXT", "name": "Rooster in LOTOC", "duration": 2}, {"actNumber": 110, "werkplek": "EXT", "name": "Veiligheidssteiger en brug plaatsen", "duration": 6}, {"actNumber": 120, "werkplek": "EXT", "name": "Rooster vegen", "duration": 4}, {"actNumber": 130, "werkplek": "EXT", "name": "Ketel veilig beteren", "duration": 4}]}, {"orderNumber": "4016850", "verantwWerkplek": "ETD", "melding": "10006392", "ordersoort": "ZPM1", "basisStart": "2026-09-18", "description": "luchtlekkage rws2 klep 2", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HCC11 AA400", "sorteerveld": "112BAL1", "ptwStatus": "In aanvraag", "activities": [{"actNumber": 10, "werkplek": "ETD", "name": "PRE-STOP Materiaal gereed zetten/maken", "duration": 4}, {"actNumber": 30, "werkplek": "ETD", "name": "Klep brengen naar de 8e etage", "duration": 4}, {"actNumber": 40, "werkplek": "ETD", "name": "Klep vervangen", "duration": 4}]}, {"orderNumber": "4017220", "verantwWerkplek": "EXT", "melding": "10006901", "ordersoort": "ZPM1", "basisStart": "2026-11-10", "description": "Voedingswater afsluiter lekt langs spind", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1LAB40 AA035", "sorteerveld": "112BAA1", "ptwStatus": "Wacht op LOTO/Veiligstellen", "activities": [{"actNumber": 10, "werkplek": "OPR", "name": "LOTO BUITENBEDRIJFSTELLING 1LAB40 AA035", "duration": 2}, {"actNumber": 20, "werkplek": "EXT", "name": "STEIGER MET HIJSBALK PLAATSEN LAB40AA035", "duration": 6}, {"actNumber": 30, "werkplek": "EXT", "name": "ISOLATIE VERWIJDEREN BIJ 1LAB40 AA035", "duration": 4}, {"actNumber": 40, "werkplek": "EXT", "name": "DVS - DEMONTAGE KOP/SPINDEL 1LAB40 AA035", "duration": 4}, {"actNumber": 50, "werkplek": "EXT", "name": "DVS - REVISIE SPINDEL/KOP 1LAB40 AA035", "duration": 6}, {"actNumber": 60, "werkplek": "EXT", "name": "DVS - MONTAGE SPINDEL/KOP 1LAB40 AA035", "duration": 4}, {"actNumber": 70, "werkplek": "GEN", "name": "AFNAME MONTAGE 1LAB40 AA035", "duration": 2}, {"actNumber": 80, "werkplek": "EXT", "name": "ISOLATIE MONTEREN 1LAB40 AA035", "duration": 4}, {"actNumber": 90, "werkplek": "EXT", "name": "STEIGER VERWIJDEREN 1LAB40 AA035", "duration": 6}, {"actNumber": 100, "werkplek": "OPR", "name": "LOTO INBEDRIJFSTELLING 1LAB40 AA035", "duration": 2}]}, {"orderNumber": "4017318", "verantwWerkplek": "MTD", "melding": "10007052", "ordersoort": "ZPM1", "basisStart": "2026-11-24", "description": "Lekkage thv redler 83 op de ontslakker", "prioriteit": 5, "revisie": "26TS-002", "functieplaats": "NL01 1HDA10 AF001", "sorteerveld": "112AAQ1", "ptwStatus": "Wacht op LOTO/Veiligstellen", "activities": [{"actNumber": 10, "werkplek": "MTD", "name": "LOTO REDLER 83", "duration": 2}, {"actNumber": 20, "werkplek": "MTD", "name": "DRAINEN REDLER 83", "duration": 4}, {"actNumber": 30, "werkplek": "MTD", "name": "INSPCTIE/ONDERHOUD REDLER 83", "duration": 2}]}];
+
+    function buildTasksFromSapSeed(seedOrders) {
+      const built = [];
+      let baseDateMs = Date.UTC(2026, 3, 14, 0, 0, 0);
+
+      const validDates = seedOrders
+        .map(o => parseDateToUtcMs(o.basisStart))
+        .filter(ms => Number.isFinite(ms));
+
+      if (validDates.length > 0) {
+        baseDateMs = Math.min(...validDates);
+      }
+      timelineOriginMs = baseDateMs;
+
+      seedOrders.forEach((ord, oIdx) => {
+        const orderStartMs = parseDateToUtcMs(ord.basisStart) || baseDateMs;
+        const offsetDays = Math.max(0, Math.round((orderStartMs - baseDateMs) / MS_PER_DAY));
+        let cursorHour = offsetDays * 24 + 6;
+        let prevTaskId = '';
+
+        const acts = Array.isArray(ord.activities) && ord.activities.length > 0
+          ? ord.activities
+          : [{ actNumber: 10, werkplek: ord.verantwWerkplek || 'MTD', name: ord.description, duration: 4 }];
+
+        acts.forEach((act, aIdx) => {
+          const id = `sap_${ord.orderNumber}_${act.actNumber}_${aIdx}`;
+          const wp = (act.werkplek || ord.verantwWerkplek || 'MTD').trim();
+          const dur = Math.max(1, Number(act.duration) || 4);
+
+          built.push({
+            id,
+            woNumber: String(ord.orderNumber),
+            actNumber: String(act.actNumber),
+            orderDescription: ord.description || '',
+            melding: ord.melding || '',
+            ordersoort: ord.ordersoort || 'ZPM1',
+            revisie: ord.revisie || '',
+            sorteerveld: ord.sorteerveld || '',
+            ptwNumber: ord.melding ? `MLD-${ord.melding}` : `WO-${ord.orderNumber}`,
+            ptwStatus: ord.ptwStatus || 'In aanvraag',
+            name: act.name || ord.description,
+            tag: ord.functieplaats || 'NL01',
+            contractor: wp,
+            startHour: cursorHour,
+            duration: dur,
+            predecessorId: prevTaskId,
+            progress: 0,
+            status: 'Niet gestart',
+            isSeedDemo: true
+          });
+
+          prevTaskId = id;
+          cursorHour += dur;
+        });
+
+        if (oIdx > 0 && oIdx <= 4 && built.length > 0) {
+          const firstOfCurr = built.find(x => x.woNumber === String(ord.orderNumber) && x.actNumber === String(acts[0].actNumber));
+          const prevOrder = seedOrders[oIdx - 1];
+          const prevActs = prevOrder.activities && prevOrder.activities.length ? prevOrder.activities : [{ actNumber: 10 }];
+          const lastOfPrev = built.find(x => x.woNumber === String(prevOrder.orderNumber) && x.actNumber === String(prevActs[prevActs.length - 1].actNumber));
+          if (firstOfCurr && lastOfPrev && !firstOfCurr.predecessorId) {
+            firstOfCurr.predecessorId = lastOfPrev.id;
+            firstOfCurr.startHour = Math.max(firstOfCurr.startHour, lastOfPrev.startHour + lastOfPrev.duration);
+          }
+        }
+      });
+
+      return built;
+    }
+
+    function parseDateToUtcMs(val) {
+      if (!val) return NaN;
+      if (val instanceof Date && !isNaN(val.getTime())) {
+        return Date.UTC(val.getUTCFullYear(), val.getUTCMonth(), val.getUTCDate());
+      }
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        if (val > 20000 && val < 90000) {
+          const excelEpoch = Date.UTC(1899, 11, 30);
+          return excelEpoch + Math.round(val) * MS_PER_DAY;
+        }
+      }
+      const s = String(val).trim();
+      const isoMatch = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/.exec(s);
+      if (isoMatch) {
+        return Date.UTC(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]));
+      }
+      const euMatch = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/.exec(s);
+      if (euMatch) {
+        return Date.UTC(Number(euMatch[3]), Number(euMatch[2]) - 1, Number(euMatch[1]));
+      }
+      const parsed = Date.parse(s);
+      if (!isNaN(parsed)) {
+        const d = new Date(parsed);
+        return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+      }
+      return NaN;
+    }
+
+    function formatUtcDateISO(ms) {
+      const d = new Date(ms);
+      const y = d.getUTCFullYear();
+      const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+      const day = String(d.getUTCDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatUtcDateNL(ms) {
+      const d = new Date(ms);
+      const daysNL = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
+      const monthsNL = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+      return `${daysNL[d.getUTCDay()]} ${d.getUTCDate()} ${monthsNL[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+    }
+
+    function hourToDateParts(absHour) {
+      const safeHour = Math.max(0, Math.round(Number(absHour) || 0));
+      const dayIndex = Math.floor(safeHour / 24);
+      const hourOfDay = safeHour % 24;
+      const dateMs = timelineOriginMs + dayIndex * MS_PER_DAY;
+      return {
+        dateISO: formatUtcDateISO(dateMs),
+        dateNL: formatUtcDateNL(dateMs),
+        dateMs,
+        hourOfDay,
+        hh: String(hourOfDay).padStart(2, '0') + ':00'
+      };
+    }
+
+    function dateAndHourToAbsHour(dateISO, hourOfDay) {
+      const targetDayMs = parseDateToUtcMs(dateISO);
+      if (!Number.isFinite(targetDayMs)) {
+        return Math.min(23, Math.max(0, Number(hourOfDay) || 0));
+      }
+      const diffDays = Math.round((targetDayMs - timelineOriginMs) / MS_PER_DAY);
+      const clampedDays = Math.max(0, diffDays);
+      const h = Math.min(23, Math.max(0, Math.round(Number(hourOfDay) || 0)));
+      return clampedDays * 24 + h;
+    }
+
+    function formatShutdownTime(absHour) {
+      const parts = hourToDateParts(absHour);
+      const shift = (parts.hourOfDay >= 6 && parts.hourOfDay < 18) ? 'Dag' : 'Nacht';
+      return {
+        ...parts,
+        shift,
+        label: `${parts.dateNL} • ${parts.hh} (${shift})`
+      };
+    }
+
+    function openCalendarsModal() {
+      document.getElementById('actionMenu').classList.add('hidden');
+      renderCalendarsModalList();
+      document.getElementById('calendarsModal').classList.remove('hidden');
+    }
+
+    function closeCalendarsModal() {
+      document.getElementById('calendarsModal').classList.add('hidden');
+    }
+
+    function getAllKnownContractors() {
+      const set = new Set([
+        ...Object.keys(contractorCalendars),
+        ...tasks.map(t => (t.contractor || '').trim()).filter(Boolean)
+      ]);
+      return Array.from(set).sort((a, b) => a.localeCompare(b, 'nl'));
+    }
+
+    function renderCalendarsModalList() {
+      const container = document.getElementById('calendarsListContainer');
+      const names = getAllKnownContractors();
+
+      if (names.length === 0) {
+        container.innerHTML = `<div class="text-xs text-slate-500 p-4 text-center">Geen contractors gevonden. Voeg er hierboven één toe.</div>`;
+        return;
+      }
+
+      container.innerHTML = names.map((name, idx) => {
+        const cal = getContractorCalendar(name);
+        const weekHours = (Number(cal.daysPerWeek) * Number(cal.hoursPerDay));
+        const safeId = `cal_row_${idx}`;
+        return `
+          <div data-cal-name="${escapeHTML(name)}" class="cal-editor-row flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-white dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+            <div class="min-w-[150px] flex-1">
+              <div class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">${escapeHTML(name)}</div>
+              <div id="${safeId}_summary" class="text-[11px] font-mono text-indigo-600 dark:text-indigo-400">
+                ${cal.daysPerWeek} dagen/week × ${cal.hoursPerDay}u/dag = ${weekHours}u/week
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5 text-xs">
+              <label class="flex flex-col gap-1">
+                <span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">Dagen / week</span>
+                <select onchange="updateCalRowSummary('${safeId}')" class="cal-days px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono font-bold outline-none">
+                  <option value="5" ${cal.daysPerWeek === 5 ? 'selected' : ''}>5 dagen</option>
+                  <option value="6" ${cal.daysPerWeek === 6 ? 'selected' : ''}>6 dagen</option>
+                  <option value="7" ${cal.daysPerWeek === 7 ? 'selected' : ''}>7 dagen</option>
+                </select>
+              </label>
+
+              <label class="flex flex-col gap-1">
+                <span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">Uren / dag</span>
+                <input type="number" min="1" max="24" step="0.5" value="${cal.hoursPerDay}"
+                       oninput="updateCalRowSummary('${safeId}')"
+                       class="cal-hours w-20 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono font-bold outline-none">
+              </label>
+
+              <label class="flex flex-col gap-1">
+                <span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">Startuur</span>
+                <input type="number" min="0" max="23" step="1" value="${cal.startHour}"
+                       class="cal-start w-20 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono font-bold outline-none">
+              </label>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateCalRowSummary(rowPrefix) {
+      const row = document.getElementById(rowPrefix + '_summary')?.closest('.cal-editor-row');
+      const sumEl = document.getElementById(rowPrefix + '_summary');
+      if (!row || !sumEl) return;
+      const d = Number(row.querySelector('.cal-days').value) || 5;
+      const h = Number(row.querySelector('.cal-hours').value) || 8;
+      sumEl.textContent = `${d} dagen/week × ${h}u/dag = ${d * h}u/week`;
+    }
+
+    function addNewContractorCalendar() {
+      const nameInput = document.getElementById('newCalContractorName');
+      const name = nameInput.value.trim();
+      if (!name) {
+        showToast('Vul een naam in voor de contractor of werkplek', true);
+        return;
+      }
+      const daysPerWeek = Number(document.getElementById('newCalDaysPerWeek').value) || 5;
+      const hoursPerDay = Math.min(24, Math.max(0.5, Number(document.getElementById('newCalHoursPerDay').value) || 8));
+      const startHour = Math.min(23, Math.max(0, Number(document.getElementById('newCalStartHour').value) || 7));
+
+      contractorCalendars[name] = { daysPerWeek, hoursPerDay, startHour };
+      nameInput.value = '';
+      renderCalendarsModalList();
+      showToast(`Kalender voor ${name} toegevoegd (${daysPerWeek}d × ${hoursPerDay}u)`);
+    }
+
+    function saveCalendarsFromModal() {
+      const rows = document.querySelectorAll('.cal-editor-row');
+      rows.forEach(row => {
+        const name = row.getAttribute('data-cal-name');
+        if (!name) return;
+        const daysPerWeek = Number(row.querySelector('.cal-days').value) || 5;
+        const hoursPerDay = Math.min(24, Math.max(0.5, Number(row.querySelector('.cal-hours').value) || 8));
+        const startHour = Math.min(23, Math.max(0, Number(row.querySelector('.cal-start').value) || 7));
+        contractorCalendars[name] = { daysPerWeek, hoursPerDay, startHour };
+      });
+      saveCalendars();
+      closeCalendarsModal();
+      renderAll();
+      showToast('Contractor werkkalenders opgeslagen');
+    }
+
+    function resetDefaultCalendars() {
+      contractorCalendars = getDefaultContractorCalendars();
+      saveCalendars();
+      renderCalendarsModalList();
+      renderAll();
+      showToast('Standaard contractor kalenders hersteld');
+    }
+
+    function saveCalendars() {
+      try {
+        localStorage.setItem(CALENDARS_KEY, JSON.stringify(contractorCalendars));
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function loadCalendars() {
+      try {
+        const raw = localStorage.getItem(CALENDARS_KEY);
+        if (raw) {
+          contractorCalendars = { ...getDefaultContractorCalendars(), ...JSON.parse(raw) };
+        } else {
+          contractorCalendars = getDefaultContractorCalendars();
+        }
+      } catch (e) {
+        contractorCalendars = getDefaultContractorCalendars();
+      }
+    }
+
+    function openSapImportModal() {
+      document.getElementById('actionMenu').classList.add('hidden');
+      document.getElementById('sapImportModal').classList.remove('hidden');
+    }
+
+    function closeSapImportModal() {
+      document.getElementById('sapImportModal').classList.add('hidden');
+    }
+
+    function getCellByHeaderOrLetter(rowObj, headerNames, fallbackLetter) {
+      if (!rowObj || typeof rowObj !== 'object') return undefined;
+      for (const h of headerNames) {
+        if (Object.prototype.hasOwnProperty.call(rowObj, h) && rowObj[h] !== undefined && rowObj[h] !== null && String(rowObj[h]).trim() !== '') {
+          return rowObj[h];
+        }
+      }
+      if (fallbackLetter && Object.prototype.hasOwnProperty.call(rowObj, fallbackLetter)) {
+        return rowObj[fallbackLetter];
+      }
+      return undefined;
+    }
+
+    async function readSpreadsheetRows(file) {
+      const buffer = await file.arrayBuffer();
+      const wb = XLSX.read(buffer, { type: 'array', cellDates: true });
+      const firstSheetName = wb.SheetNames[0];
+      const ws = wb.Sheets[firstSheetName];
+      const jsonRows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+      const letterRows = XLSX.utils.sheet_to_json(ws, { header: 'A', defval: '' });
+      return jsonRows.map((r, idx) => ({ ...letterRows[idx], ...r }));
+    }
+
+    async function handleSapFileSelected() {
+      const ordersFile = document.getElementById('sapOrdersFileInput').files[0];
+      const takenFile = document.getElementById('sapTakenFileInput').files[0];
+
+      if (ordersFile) {
+        try {
+          parsedSapOrdersRows = await readSpreadsheetRows(ordersFile);
+          document.getElementById('sapOrdersStatus').innerHTML =
+            `<span class="text-emerald-600 dark:text-emerald-400 font-bold"><i class="fa-solid fa-check mr-1"></i>${parsedSapOrdersRows.length} orderregels geladen</span>`;
+        } catch (err) {
+          document.getElementById('sapOrdersStatus').innerHTML =
+            `<span class="text-rose-500">Fout bij lezen: ${escapeHTML(err.message)}</span>`;
+        }
+      }
+
+      if (takenFile) {
+        try {
+          parsedSapTakenRows = await readSpreadsheetRows(takenFile);
+          document.getElementById('sapTakenStatus').innerHTML =
+            `<span class="text-emerald-600 dark:text-emerald-400 font-bold"><i class="fa-solid fa-check mr-1"></i>${parsedSapTakenRows.length} activiteiten geladen</span>`;
+        } catch (err) {
+          document.getElementById('sapTakenStatus').innerHTML =
+            `<span class="text-rose-500">Fout bij lezen: ${escapeHTML(err.message)}</span>`;
+        }
+      }
+
+      updateSapPreviewBox();
+    }
+
+    function normalizeOrderKey(raw) {
+      if (raw === undefined || raw === null) return '';
+      const str = String(raw).trim();
+      const num = Number(str);
+      if (Number.isFinite(num) && str !== '') return String(Math.trunc(num));
+      return str;
+    }
+
+    function updateSapPreviewBox() {
+      const box = document.getElementById('sapPreviewBox');
+      const txt = document.getElementById('sapPreviewText');
+      if (parsedSapOrdersRows.length === 0 && parsedSapTakenRows.length === 0) {
+        box.classList.add('hidden');
+        return;
+      }
+
+      const orderKeys = new Set(
+        parsedSapOrdersRows.map(r => normalizeOrderKey(getCellByHeaderOrLetter(r, ['Order', 'Ordernummer'], 'C'))).filter(Boolean)
+      );
+      const takenOrderKeys = new Set(
+        parsedSapTakenRows.map(r => normalizeOrderKey(getCellByHeaderOrLetter(r, ['Order', 'Ordernummer'], 'B'))).filter(Boolean)
+      );
+
+      let matchedCount = 0;
+      orderKeys.forEach(k => {
+        if (takenOrderKeys.has(k)) matchedCount++;
+      });
+
+      box.classList.remove('hidden');
+      txt.innerHTML = `
+        <div>• Unieke orders in <em>orders</em> (Kol. C): <strong>${orderKeys.size}</strong></div>
+        <div>• Unieke orders in <em>taken</em> (Kol. B): <strong>${takenOrderKeys.size}</strong> (${parsedSapTakenRows.length} activiteiten totaal)</div>
+        <div>• Direct gekoppelde orders tussen beide documenten: <strong>${matchedCount}</strong></div>
+      `;
+    }
+
+    function executeSapImport() {
+      if (parsedSapOrdersRows.length === 0 && parsedSapTakenRows.length === 0) {
+        showToast('Kies eerst het orders-bestand en/of taken-bestand', true);
+        return;
+      }
+
+      const defaultDur = Math.max(1, Math.round(Number(document.getElementById('sapDefaultDuration').value) || 4));
+      const chainActs = document.getElementById('sapChainActivitiesCheckbox').checked;
+      const useBasisDate = document.getElementById('sapUseBasisDateCheckbox').checked;
+
+      const ordersMap = new Map();
+      const orderDatesMs = [];
+
+      parsedSapOrdersRows.forEach(row => {
+        const orderKey = normalizeOrderKey(getCellByHeaderOrLetter(row, ['Order', 'Ordernummer'], 'C'));
+        if (!orderKey) return;
+
+        const basisRaw = getCellByHeaderOrLetter(row, ['Basisstarttermijn', 'Startdatum'], 'F');
+        const basisMs = parseDateToUtcMs(basisRaw);
+        if (Number.isFinite(basisMs)) orderDatesMs.push(basisMs);
+
+        const meldingRaw = getCellByHeaderOrLetter(row, ['Melding'], 'D');
+        const descRaw = getCellByHeaderOrLetter(row, ['Omschrijving'], 'G');
+        const wpRaw = getCellByHeaderOrLetter(row, ['Verantw. werkplek', 'Werkplek'], 'B');
+        const locRaw = getCellByHeaderOrLetter(row, ['Functieplaats'], 'J');
+        const revRaw = getCellByHeaderOrLetter(row, ['Revisie'], 'I');
+        const sortRaw = getCellByHeaderOrLetter(row, ['Sorteerveld'], 'K');
+        const soortRaw = getCellByHeaderOrLetter(row, ['Ordersoort'], 'E');
+
+        ordersMap.set(orderKey, {
+          orderNumber: orderKey,
+          melding: meldingRaw ? String(meldingRaw).trim() : '',
+          description: descRaw ? String(descRaw).trim() : `Order ${orderKey}`,
+          verantwWerkplek: wpRaw ? String(wpRaw).trim() : 'MTD',
+          functieplaats: locRaw ? String(locRaw).trim() : 'NL01',
+          revisie: revRaw ? String(revRaw).trim() : '',
+          sorteerveld: sortRaw ? String(sortRaw).trim() : '',
+          ordersoort: soortRaw ? String(soortRaw).trim() : '',
+          basisMs: Number.isFinite(basisMs) ? basisMs : NaN
+        });
+      });
+
+      const takenByOrder = new Map();
+      parsedSapTakenRows.forEach(row => {
+        const orderKey = normalizeOrderKey(getCellByHeaderOrLetter(row, ['Order', 'Ordernummer'], 'B'));
+        if (!orderKey) return;
+
+        const actRaw = getCellByHeaderOrLetter(row, ['Activiteit', 'Operatie'], 'C');
+        const wpRaw = getCellByHeaderOrLetter(row, ['Werkplek'], 'D');
+        const opDescRaw = getCellByHeaderOrLetter(row, ['Omschrijving operatie', 'Omschrijving'], 'E');
+        const durRaw = getCellByHeaderOrLetter(row, ['Duur', 'Uren', 'Arbeid'], null);
+
+        const parsedDur = Number(durRaw);
+        const duration = (Number.isFinite(parsedDur) && parsedDur > 0) ? Math.round(parsedDur) : defaultDur;
+
+        if (!takenByOrder.has(orderKey)) takenByOrder.set(orderKey, []);
+        takenByOrder.get(orderKey).push({
+          actNumber: actRaw !== undefined && String(actRaw).trim() !== '' ? String(actRaw).trim() : String((takenByOrder.get(orderKey).length + 1) * 10),
+          werkplek: wpRaw ? String(wpRaw).trim() : '',
+          name: opDescRaw ? String(opDescRaw).trim() : '',
+          duration
+        });
+      });
+
+      takenByOrder.forEach((_, orderKey) => {
+        if (!ordersMap.has(orderKey)) {
+          ordersMap.set(orderKey, {
+            orderNumber: orderKey,
+            melding: '',
+            description: `SAP Order ${orderKey}`,
+            verantwWerkplek: 'MTD',
+            functieplaats: 'NL01',
+            revisie: '',
+            sorteerveld: '',
+            ordersoort: '',
+            basisMs: NaN
+          });
+        }
+      });
+
+      if (useBasisDate && orderDatesMs.length > 0) {
+        timelineOriginMs = Math.min(...orderDatesMs);
+      }
+
+      const importedTasks = [];
+      let idxCounter = 0;
+
+      ordersMap.forEach((ord, orderKey) => {
+        idxCounter++;
+        const rawActs = takenByOrder.get(orderKey) || [];
+        rawActs.sort((a, b) => {
+          const na = Number(a.actNumber);
+          const nb = Number(b.actNumber);
+          if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
+          return String(a.actNumber).localeCompare(String(b.actNumber));
+        });
+
+        const actsToCreate = rawActs.length > 0
+          ? rawActs
+          : [{ actNumber: '10', werkplek: ord.verantwWerkplek, name: ord.description, duration: defaultDur }];
+
+        const cal = getContractorCalendar(ord.verantwWerkplek);
+        let startAbsHour = cal.startHour;
+        if (useBasisDate && Number.isFinite(ord.basisMs)) {
+          const dayOffset = Math.max(0, Math.round((ord.basisMs - timelineOriginMs) / MS_PER_DAY));
+          startAbsHour = dayOffset * 24 + cal.startHour;
+        }
+
+        const upperAll = (ord.description + ' ' + actsToCreate.map(a => a.name).join(' ')).toUpperCase();
+        const ptwStatus = (upperAll.includes('LOTO') || upperAll.includes('VEILIGSTELLEN'))
+          ? 'Wacht op LOTO/Veiligstellen'
+          : 'In aanvraag';
+
+        let cursorHour = startAbsHour;
+        let prevId = '';
+
+        actsToCreate.forEach((act, aIdx) => {
+          const contractor = act.werkplek || ord.verantwWerkplek || 'MTD';
+          if (!contractorCalendars[contractor]) {
+            contractorCalendars[contractor] = { daysPerWeek: 5, hoursPerDay: 8, startHour: 7 };
+          }
+
+          const taskId = `imp_${orderKey}_${act.actNumber}_${idxCounter}_${aIdx}`;
+          const finalName = act.name || ord.description;
+
+          importedTasks.push({
+            id: taskId,
+            woNumber: orderKey,
+            actNumber: act.actNumber,
+            orderDescription: ord.description,
+            melding: ord.melding,
+            ordersoort: ord.ordersoort,
+            revisie: ord.revisie,
+            sorteerveld: ord.sorteerveld,
+            ptwNumber: ord.melding ? `MLD-${ord.melding}` : `WO-${orderKey}`,
+            ptwStatus,
+            name: finalName,
+            tag: ord.functieplaats || 'NL01',
+            contractor,
+            startHour: cursorHour,
+            duration: act.duration,
+            predecessorId: chainActs ? prevId : '',
+            progress: 0,
+            status: 'Niet gestart',
+            isSeedDemo: false
+          });
+
+          if (chainActs) {
+            prevId = taskId;
+            cursorHour += act.duration;
+          }
+        });
+      });
+
+      if (importedTasks.length === 0) {
+        showToast('Geen geldige orders of activiteiten gevonden in de bestanden', true);
+        return;
+      }
+
+      tasks = importedTasks;
+      saveCalendars();
+      sanitizeTasksGraph();
+      saveTasks();
+      closeSapImportModal();
+      renderAll();
+      showToast(`${ordersMap.size} SAP-orders met ${tasks.length} activiteiten geïmporteerd`);
+    }
+
+    function getDescendants(rootId) {
+      const descendants = new Set();
+      if (!rootId) return descendants;
+      const queue = [rootId];
+      while (queue.length > 0) {
+        const current = queue.shift();
+        tasks.forEach(t => {
+          if (t.predecessorId === current && !descendants.has(t.id)) {
+            descendants.add(t.id);
+            queue.push(t.id);
+          }
+        });
+      }
+      return descendants;
+    }
+
+    function wouldCreateCycle(taskId, candidatePredId) {
+      if (!candidatePredId) return false;
+      if (taskId && taskId === candidatePredId) return true;
+      if (!taskId) return false;
+      const taskIds = new Set(tasks.map(t => t.id));
+      let cursor = candidatePredId;
+      const seen = new Set([taskId]);
+      while (cursor && taskIds.has(cursor)) {
+        if (seen.has(cursor)) return true;
+        seen.add(cursor);
+        const node = tasks.find(t => t.id === cursor);
+        cursor = node ? node.predecessorId : '';
+      }
+      return false;
+    }
+
+    function sanitizeTasksGraph() {
+      const validIds = new Set(tasks.map(t => t.id));
+      let repaired = false;
+
+      tasks.forEach(t => {
+        t.startHour = Math.max(0, Math.round(Number(t.startHour) || 0));
+        t.duration = Math.max(1, Math.round(Number(t.duration) || 1));
+        t.progress = Math.min(100, Math.max(0, Math.round(Number(t.progress) || 0)));
+        if (t.predecessorId && (!validIds.has(t.predecessorId) || t.predecessorId === t.id)) {
+          t.predecessorId = '';
+          repaired = true;
+        }
+      });
+
+      const permVisited = new Set();
+      tasks.forEach(startNode => {
+        if (permVisited.has(startNode.id)) return;
+        const chainSet = new Set();
+        let curr = startNode;
+        while (curr && curr.predecessorId) {
+          if (permVisited.has(curr.id)) break;
+          chainSet.add(curr.id);
+          const next = tasks.find(x => x.id === curr.predecessorId);
+          if (!next) {
+            curr.predecessorId = '';
+            repaired = true;
+            break;
+          }
+          if (chainSet.has(next.id)) {
+            curr.predecessorId = '';
+            repaired = true;
+            break;
+          }
+          curr = next;
+        }
+        chainSet.forEach(id => permVisited.add(id));
+        permVisited.add(startNode.id);
+      });
+
+      if (repaired) saveTasks();
+      return repaired;
+    }
+
+    function calculateCriticalPath() {
+      const taskMap = new Map();
+      tasks.forEach(t => {
+        const cal = getContractorCalendar(t.contractor);
+        const calDaysNeeded = Math.max(1, Math.ceil(t.duration / Math.max(0.5, Number(cal.hoursPerDay) || 8)));
+        taskMap.set(t.id, {
+          ...t,
+          plannedEndHour: t.startHour + t.duration,
+          successors: [],
+          es: t.startHour,
+          ef: t.startHour + t.duration,
+          ls: 0,
+          lf: 0,
+          slack: 0,
+          chainSpan: t.duration,
+          rootId: t.id,
+          hasConflict: false,
+          conflictHours: 0,
+          isCritical: false,
+          calDaysNeeded,
+          calendarInfo: cal
+        });
+      });
+
+      taskMap.forEach(node => {
+        if (node.predecessorId && taskMap.has(node.predecessorId)) {
+          taskMap.get(node.predecessorId).successors.push(node.id);
+        }
+      });
+
+      const visitedForward = new Set();
+      const visitingForward = new Set();
+
+      function computeForward(id) {
+        if (visitedForward.has(id)) return taskMap.get(id);
+        const node = taskMap.get(id);
+        if (visitingForward.has(id)) return node;
+        visitingForward.add(id);
+
+        let minAllowedStart = node.startHour;
+        if (node.predecessorId && taskMap.has(node.predecessorId)) {
+          const pred = computeForward(node.predecessorId);
+          if (node.startHour < pred.ef) {
+            node.hasConflict = true;
+            node.conflictHours = Math.round((pred.ef - node.startHour) * 10) / 10;
+          }
+          minAllowedStart = Math.max(node.startHour, pred.ef);
+          node.chainSpan = pred.chainSpan + node.duration;
+          node.rootId = pred.rootId;
+        } else {
+          node.chainSpan = node.duration;
+          node.rootId = node.id;
+        }
+
+        node.es = minAllowedStart;
+        node.ef = node.es + node.duration;
+
+        visitingForward.delete(id);
+        visitedForward.add(id);
+        return node;
+      }
+
+      taskMap.forEach((_, id) => computeForward(id));
+
+      let projectStart = Infinity;
+      let projectEnd = 0;
+      let maxChainSpan = 0;
+
+      taskMap.forEach(node => {
+        if (node.es < projectStart) projectStart = node.es;
+        if (node.ef > projectEnd) projectEnd = node.ef;
+        if (node.chainSpan > maxChainSpan) maxChainSpan = node.chainSpan;
+      });
+      if (projectStart === Infinity) projectStart = 0;
+      const totalDurationHours = Math.max(0, projectEnd - projectStart);
+
+      const visitedBackward = new Set();
+      const visitingBackward = new Set();
+
+      function computeBackward(id) {
+        if (visitedBackward.has(id)) return taskMap.get(id);
+        const node = taskMap.get(id);
+        if (visitingBackward.has(id)) return node;
+        visitingBackward.add(id);
+
+        if (node.successors.length === 0) {
+          node.lf = projectEnd;
+        } else {
+          let minSuccLs = Infinity;
+          node.successors.forEach(succId => {
+            const succ = computeBackward(succId);
+            if (succ.ls < minSuccLs) minSuccLs = succ.ls;
+          });
+          node.lf = minSuccLs === Infinity ? projectEnd : minSuccLs;
+        }
+
+        node.ls = node.lf - node.duration;
+        node.slack = Math.max(0, Math.round((node.lf - node.ef) * 10) / 10);
+
+        visitingBackward.delete(id);
+        visitedBackward.add(id);
+        return node;
+      }
+
+      taskMap.forEach((_, id) => computeBackward(id));
+
+      const maxSpanByRoot = new Map();
+      taskMap.forEach(node => {
+        const prev = maxSpanByRoot.get(node.rootId) || 0;
+        if (node.chainSpan > prev) maxSpanByRoot.set(node.rootId, node.chainSpan);
+      });
+
+      taskMap.forEach(node => {
+        const rootNode = taskMap.get(node.rootId);
+        const isIsolated = !node.predecessorId && node.successors.length === 0;
+        if (node.slack === 0 && tasks.length > 0) {
+          if (isIsolated) {
+            const spansEntireProject = node.es <= projectStart && node.ef >= projectEnd;
+            const equalsMaxChain = node.duration >= maxChainSpan;
+            node.isCritical = spansEntireProject || equalsMaxChain;
+            if (!node.isCritical) {
+              node.slack = Math.max(0, totalDurationHours - node.duration);
+            }
+          } else {
+            const rootStartsAtProjectStart = rootNode ? rootNode.es <= projectStart : false;
+            const isLongestChain = (maxSpanByRoot.get(node.rootId) || 0) >= maxChainSpan;
+            node.isCritical = rootStartsAtProjectStart || isLongestChain;
+          }
+        } else {
+          node.isCritical = false;
+        }
+      });
+
+      let maxHorizonHour = projectEnd;
+      taskMap.forEach(node => {
+        const latestVisual = Math.max(node.plannedEndHour, node.ef);
+        if (latestVisual > maxHorizonHour) maxHorizonHour = latestVisual;
+      });
+      const totalDays = maxHorizonHour > (MIN_DAYS * 24 - 12)
+        ? Math.ceil((maxHorizonHour + 24) / 24)
+        : MIN_DAYS;
+
+      const conflicts = Array.from(taskMap.values()).filter(n => n.hasConflict);
+
+      return {
+        enrichedMap: taskMap,
+        projectStart,
+        projectEnd,
+        totalDurationHours,
+        totalDays,
+        totalAxisHours: totalDays * 24,
+        conflicts
+      };
+    }
+
+    const CONTRACTOR_COLORS = {
+      'OPR': { bg: 'bg-sky-600', badge: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300 border-sky-300 dark:border-sky-800' },
+      'MTD': { bg: 'bg-indigo-600', badge: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800' },
+      'ETD': { bg: 'bg-teal-600', badge: 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300 border-teal-300 dark:border-teal-800' },
+      'EXT': { bg: 'bg-orange-600', badge: 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300 border-orange-300 dark:border-orange-800' },
+      'GEN': { bg: 'bg-purple-600', badge: 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 border-purple-300 dark:border-purple-800' },
+      'Eigen Dienst (Operations)': { bg: 'bg-sky-600', badge: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300 border-sky-300 dark:border-sky-800' },
+      'Stork': { bg: 'bg-indigo-600', badge: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800' },
+      'Bilfinger': { bg: 'bg-teal-600', badge: 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300 border-teal-300 dark:border-teal-800' },
+      'Mourik': { bg: 'bg-emerald-600', badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800' },
+      'Mammoet': { bg: 'bg-orange-600', badge: 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300 border-orange-300 dark:border-orange-800' },
+      'Spie': { bg: 'bg-purple-600', badge: 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 border-purple-300 dark:border-purple-800' },
+      'Applus+ RTD': { bg: 'bg-cyan-600', badge: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300 border-cyan-300 dark:border-cyan-800' }
+    };
+
+    function getContractorStyle(name) {
+      return CONTRACTOR_COLORS[name] || {
+        bg: 'bg-slate-600',
+        badge: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700'
+      };
+    }
+
+    const PTW_STYLES = {
+      'Vrijgegeven': { icon: 'fa-circle-check', cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/90 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800' },
+      'In aanvraag': { icon: 'fa-clock', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950/90 dark:text-amber-300 border-amber-300 dark:border-amber-800' },
+      'Wacht op LOTO/Veiligstellen': { icon: 'fa-lock', cls: 'bg-orange-100 text-orange-800 dark:bg-orange-950/90 dark:text-orange-300 border-orange-300 dark:border-orange-800' },
+      'Niet gestart': { icon: 'fa-circle-minus', cls: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-300 dark:border-slate-700' }
+    };
+
+    function escapeHTML(str) {
+      const div = document.createElement('div');
+      div.textContent = str || '';
+      return div.innerHTML;
+    }
+
+    function populateModalTimeSelectors() {
+      const hourSelect = document.getElementById('startHourOfDay');
+      hourSelect.innerHTML = Array.from({ length: 24 }, (_, h) => {
+        const hh = String(h).padStart(2, '0') + ':00';
+        let shiftInfo = h >= 6 && h < 18 ? 'Dagdienst' : 'Nachtdienst';
+        if (h === 6) shiftInfo = 'Start Dagdienst';
+        if (h === 18) shiftInfo = 'Start Nachtdienst';
+        return `<option value="${h}" ${h === 6 ? 'selected' : ''}>${hh} (${shiftInfo})</option>`;
+      }).join('');
+
+      const listEl = document.getElementById('contractorList');
+      listEl.innerHTML = getAllKnownContractors()
+        .map(c => `<option value="${escapeHTML(c)}"></option>`)
+        .join('');
+    }
+
+    function renderDashboardAndChain(cpm) {
+      const enrichedList = Array.from(cpm.enrichedMap.values());
+      const criticalTasks = enrichedList
+        .filter(t => t.isCritical)
+        .sort((a, b) => a.es - b.es);
+
+      const uniqueOrders = new Set(enrichedList.map(t => t.woNumber));
+      const revList = Array.from(new Set(enrichedList.map(t => t.revisie).filter(Boolean)));
+      document.getElementById('headerRevisionBadge').textContent = revList.length === 1 ? revList[0] : `${uniqueOrders.size} ORDERS`;
+
+      document.getElementById('kpiTotalHours').textContent = `${cpm.totalDurationHours}u`;
+      document.getElementById('kpiTotalDays').textContent = `${(cpm.totalDurationHours / 24).toFixed(1)} dagen`;
+      document.getElementById('kpiCriticalCount').innerHTML = `
+        <span class="w-2 h-2 rounded-full bg-red-500"></span>
+        <span>Bepaald door <strong>${criticalTasks.length}</strong> Rode Draad taken</span>
+      `;
+
+      const critTotalDur = criticalTasks.reduce((acc, t) => acc + t.duration, 0);
+      const critDoneDur = criticalTasks.reduce((acc, t) => acc + (t.duration * (t.progress / 100)), 0);
+      const critPct = critTotalDur > 0 ? Math.round((critDoneDur / critTotalDur) * 100) : 0;
+
+      const allTotalDur = enrichedList.reduce((acc, t) => acc + t.duration, 0);
+      const allDoneDur = enrichedList.reduce((acc, t) => acc + (t.duration * (t.progress / 100)), 0);
+      const allPct = allTotalDur > 0 ? Math.round((allDoneDur / allTotalDur) * 100) : 0;
+
+      document.getElementById('kpiCriticalProgress').textContent = `${critPct}%`;
+      document.getElementById('kpiOverallProgress').textContent = `(Totaal: ${allPct}%)`;
+      document.getElementById('kpiCriticalBar').style.width = `${critPct}%`;
+
+      const openPtws = enrichedList.filter(t => t.ptwStatus !== 'Vrijgegeven' && t.status !== 'Gereed');
+      const criticalOpenPtws = criticalTasks.filter(t => t.ptwStatus !== 'Vrijgegeven' && t.status !== 'Gereed');
+
+      document.getElementById('kpiPtwOpen').textContent = openPtws.length;
+      const ptwCard = document.getElementById('kpiPtwCard');
+      const ptwWarn = document.getElementById('kpiPtwWarning');
+      const ptwIcon = document.getElementById('kpiPtwIconBox');
+
+      if (criticalOpenPtws.length > 0) {
+        ptwCard.classList.add('border-amber-500/60', 'dark:border-amber-500/50');
+        ptwIcon.className = 'w-9 h-9 rounded-xl bg-red-500/15 text-red-600 dark:text-red-400 flex items-center justify-center animate-pulse';
+        ptwWarn.innerHTML = `<span class="text-red-600 dark:text-red-400 font-bold"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${criticalOpenPtws.length} Rode Draad PTW nog niet vrijgegeven!</span>`;
+      } else {
+        ptwCard.classList.remove('border-amber-500/60', 'dark:border-amber-500/50');
+        ptwIcon.className = 'w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center';
+        ptwWarn.innerHTML = `<span class="text-emerald-600 dark:text-emerald-400"><i class="fa-solid fa-check mr-1"></i>Alle Rode Draad PTW's vrijgegeven</span>`;
+      }
+
+      const delayedTasks = enrichedList.filter(t => t.status === 'Vertraagd');
+      document.getElementById('kpiTotalWo').textContent = `${enrichedList.length} taken`;
+      document.getElementById('kpiOrdersSummary').textContent = `${uniqueOrders.size} orders`;
+
+      const delayedEl = document.getElementById('kpiDelayedBadge');
+      if (delayedTasks.length > 0) {
+        delayedEl.innerHTML = `<span class="text-red-600 dark:text-red-400 font-bold"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${delayedTasks.length} taak/taken vertraagd!</span>`;
+      } else if (cpm.conflicts.length > 0) {
+        delayedEl.innerHTML = `<span class="text-amber-600 dark:text-amber-400 font-bold"><i class="fa-solid fa-link-slash mr-1"></i>${cpm.conflicts.length} keten-overlap(s) actief</span>`;
+      } else {
+        delayedEl.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-500"></i><span>Geen vertraagde taken</span>`;
+      }
+
+      const conflictBanner = document.getElementById('conflictBanner');
+      if (cpm.conflicts.length > 0) {
+        const names = cpm.conflicts.slice(0, 5).map(c => `${c.woNumber}${c.actNumber ? '#' + c.actNumber : ''}`).join(', ');
+        document.getElementById('conflictBannerTitle').textContent =
+          `Keten-overlap gedetecteerd bij ${cpm.conflicts.length} taak/taken: ${names}${cpm.conflicts.length > 5 ? '...' : ''}`;
+        conflictBanner.classList.remove('hidden');
+      } else {
+        conflictBanner.classList.add('hidden');
+      }
+
+      const chainContainer = document.getElementById('criticalChainFlow');
+      if (criticalTasks.length === 0) {
+        chainContainer.innerHTML = `<span class="text-slate-400 italic">Voeg taken toe om de Rode Draad te berekenen.</span>`;
+      } else {
+        const shown = criticalTasks.slice(0, 12);
+        chainContainer.innerHTML = shown.map((t, idx) => `
+          <button onclick="openTaskModal('${t.id}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-red-600/30 hover:bg-red-600/50 border border-red-400/50 text-white transition-colors shrink-0">
+            <span class="font-mono font-bold text-red-200">${escapeHTML(t.woNumber)}${t.actNumber ? '/' + escapeHTML(t.actNumber) : ''}</span>
+            <span class="max-w-[130px] truncate text-slate-100">${escapeHTML(t.tag)}</span>
+            <span class="text-[10px] font-mono bg-red-950/80 px-1.5 py-0.2 rounded text-red-300">${t.duration}u</span>
+          </button>
+          ${idx < shown.length - 1 ? '<i class="fa-solid fa-arrow-right text-red-400 text-[10px] shrink-0"></i>' : ''}
+        `).join('') + (criticalTasks.length > 12 ? `<span class="text-[11px] font-mono text-red-200 px-2">+${criticalTasks.length - 12} meer</span>` : '');
+      }
+    }
+
+    function updateFilterDropdowns() {
+      const orderSelect = document.getElementById('orderFilter');
+      const curOrder = orderSelect.value;
+
+      const orderMetaMap = new Map();
+      tasks.forEach(t => {
+        if (!orderMetaMap.has(t.woNumber)) {
+          orderMetaMap.set(t.woNumber, t.orderDescription || t.name);
+        }
+      });
+      const sortedOrders = Array.from(orderMetaMap.entries()).sort((a, b) => a[0].localeCompare(b[0], 'nl', { numeric: true }));
+      orderSelect.innerHTML = `<option value="ALL">Alle SAP Orders (${sortedOrders.length})</option>` +
+        sortedOrders.map(([num, desc]) => `<option value="${escapeHTML(num)}">${escapeHTML(num)} — ${escapeHTML(desc.substring(0, 28))}</option>`).join('');
+      if (orderMetaMap.has(curOrder)) orderSelect.value = curOrder;
+
+      const cSelect = document.getElementById('contractorFilter');
+      const curC = cSelect.value;
+      const contractors = getAllKnownContractors().filter(c => tasks.some(t => t.contractor === c));
+      cSelect.innerHTML = `<option value="ALL">Alle Contractors (${contractors.length})</option>` +
+        contractors.map(c => {
+          const cal = getContractorCalendar(c);
+          return `<option value="${escapeHTML(c)}">${escapeHTML(c)} (${cal.daysPerWeek}d×${cal.hoursPerDay}u)</option>`;
+        }).join('');
+      if (contractors.includes(curC)) cSelect.value = curC;
+    }
+
+    function getFilteredTasks(cpm) {
+      const q = document.getElementById('searchInput').value.toLowerCase().trim();
+      const orderFilter = document.getElementById('orderFilter').value;
+      const contractor = document.getElementById('contractorFilter').value;
+      const ptw = document.getElementById('ptwFilter').value;
+      const onlyCrit = document.getElementById('onlyCriticalCheckbox').checked;
+
+      return Array.from(cpm.enrichedMap.values())
+        .filter(t => {
+          const matchQ = !q ||
+            t.woNumber.toLowerCase().includes(q) ||
+            String(t.actNumber || '').toLowerCase().includes(q) ||
+            (t.orderDescription || '').toLowerCase().includes(q) ||
+            t.ptwNumber.toLowerCase().includes(q) ||
+            t.name.toLowerCase().includes(q) ||
+            t.tag.toLowerCase().includes(q) ||
+            t.contractor.toLowerCase().includes(q);
+          const matchO = orderFilter === 'ALL' || t.woNumber === orderFilter;
+          const matchC = contractor === 'ALL' || t.contractor === contractor;
+          const matchP = ptw === 'ALL' || t.ptwStatus === ptw;
+          const matchCrit = !onlyCrit || t.isCritical;
+          return matchQ && matchO && matchC && matchP && matchCrit;
+        })
+        .sort((a, b) => (a.es - b.es) || (a.startHour - b.startHour));
+    }
+
+    function buildDependencySvgContent(filteredTasks, overrideHoursMap = null) {
+      const showLinksEl = document.getElementById('showLinksCheckbox');
+      if (showLinksEl && !showLinksEl.checked) return '';
+
+      const rowIndexMap = new Map();
+      filteredTasks.forEach((t, idx) => rowIndexMap.set(t.id, idx));
+
+      const paths = [];
+
+      filteredTasks.forEach((task, targetIdx) => {
+        if (!task.predecessorId || !rowIndexMap.has(task.predecessorId)) return;
+        const sourceIdx = rowIndexMap.get(task.predecessorId);
+        const pred = filteredTasks[sourceIdx];
+
+        const predStart = (overrideHoursMap && overrideHoursMap.has(pred.id))
+          ? overrideHoursMap.get(pred.id)
+          : pred.startHour;
+        const taskStart = (overrideHoursMap && overrideHoursMap.has(task.id))
+          ? overrideHoursMap.get(task.id)
+          : task.startHour;
+
+        const predWidth = Math.max(pred.duration * HOUR_WIDTH_PX, 36);
+        const startX = predStart * HOUR_WIDTH_PX + predWidth;
+        const startY = sourceIdx * ROW_HEIGHT_PX + (ROW_HEIGHT_PX / 2);
+
+        const endX = taskStart * HOUR_WIDTH_PX;
+        const endY = targetIdx * ROW_HEIGHT_PX + (ROW_HEIGHT_PX / 2);
+
+        const isConflict = taskStart < (predStart + pred.duration);
+        const isCritLink = rodeDraadActive && pred.isCritical && task.isCritical;
+
+        let stroke = '#6366f1';
+        let strokeWidth = '1.75';
+        let dash = '';
+        let marker = 'url(#arrow-normal)';
+        let opacity = rodeDraadActive && !isCritLink && !isConflict ? '0.45' : '0.9';
+
+        if (isConflict) {
+          stroke = '#f59e0b';
+          strokeWidth = '2.2';
+          dash = 'stroke-dasharray="5,4"';
+          marker = 'url(#arrow-conflict)';
+          opacity = '1';
+        } else if (isCritLink) {
+          stroke = '#ef4444';
+          strokeWidth = '2.4';
+          marker = 'url(#arrow-crit)';
+          opacity = '0.95';
+        }
+
+        let d = '';
+        if (endX >= startX + 14) {
+          const midX = startX + Math.min(24, (endX - startX) / 2);
+          d = `M ${startX} ${startY} L ${midX} ${startY} L ${midX} ${endY} L ${endX - 4} ${endY}`;
+        } else {
+          const detourY = startY < endY ? startY + (ROW_HEIGHT_PX / 2) - 4 : startY - (ROW_HEIGHT_PX / 2) + 4;
+          const rightStub = startX + 12;
+          const leftStub = Math.max(4, endX - 14);
+          d = `M ${startX} ${startY} L ${rightStub} ${startY} L ${rightStub} ${detourY} L ${leftStub} ${detourY} L ${leftStub} ${endY} L ${endX - 4} ${endY}`;
+        }
+
+        paths.push(`<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${strokeWidth}" ${dash} opacity="${opacity}" stroke-linejoin="round" marker-end="${marker}" />`);
+      });
+
+      return `
+        <defs>
+          <marker id="arrow-crit" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#ef4444"></path>
+          </marker>
+          <marker id="arrow-conflict" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#f59e0b"></path>
+          </marker>
+          <marker id="arrow-normal" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#6366f1"></path>
+          </marker>
+        </defs>
+        ${paths.join('')}
+      `;
+    }
+
+    function renderGantt(cpm) {
+      const container = document.getElementById('ganttContainer');
+      const filtered = getFilteredTasks(cpm);
+      lastFilteredGanttTasks = filtered;
+
+      const totalDays = cpm.totalDays;
+      const timelineWidth = cpm.totalAxisHours * HOUR_WIDTH_PX;
+      const leftColWidth = 330;
+
+      let daysHeaderHTML = '';
+      let shiftsHeaderHTML = '';
+
+      for (let d = 0; d < totalDays; d++) {
+        const dayWidth = 24 * HOUR_WIDTH_PX;
+        const dParts = hourToDateParts(d * 24);
+        daysHeaderHTML += `
+          <div style="width: ${dayWidth}px" class="shrink-0 border-r border-slate-300 dark:border-slate-700 px-3 py-1.5 font-extrabold text-xs text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-800/90 flex items-center justify-between">
+            <span>${escapeHTML(dParts.dateNL)}</span>
+            <span class="text-[10px] font-mono font-normal text-slate-500 dark:text-slate-400">Dag +${d} • ${dParts.dateISO}</span>
+          </div>
+        `;
+        const block6 = 6 * HOUR_WIDTH_PX;
+        const block12 = 12 * HOUR_WIDTH_PX;
+        shiftsHeaderHTML += `
+          <div style="width: ${block6}px" class="shrink-0 border-r border-slate-200 dark:border-slate-800 text-[10px] font-mono text-center py-1 bg-indigo-950/10 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300">00-06 Nacht</div>
+          <div style="width: ${block12}px" class="shrink-0 border-r border-slate-200 dark:border-slate-800 text-[10px] font-mono text-center py-1 bg-amber-500/10 text-amber-700 dark:text-amber-300 font-semibold">06-18 Dagdienst</div>
+          <div style="width: ${block6}px" class="shrink-0 border-r border-slate-300 dark:border-slate-700 text-[10px] font-mono text-center py-1 bg-indigo-950/10 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300">18-24 Nacht</div>
+        `;
+      }
+
+      let bodyHTML = '';
+      if (filtered.length === 0) {
+        bodyHTML = `
+          <div class="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+            Geen taken gevonden die voldoen aan je filters.
+          </div>
+        `;
+      } else {
+        const totalRowsHeight = filtered.length * ROW_HEIGHT_PX;
+        const svgContent = buildDependencySvgContent(filtered);
+
+        const rowsHTML = filtered.map(task => {
+          const isCritHighlight = rodeDraadActive && task.isCritical;
+          const isDimmed = rodeDraadActive && !task.isCritical && !task.hasConflict;
+          const cStyle = getContractorStyle(task.contractor);
+          const ptwStyle = PTW_STYLES[task.ptwStatus] || PTW_STYLES['Niet gestart'];
+          const startFmt = formatShutdownTime(task.startHour);
+
+          const barLeft = task.startHour * HOUR_WIDTH_PX;
+          const barWidth = Math.max(task.duration * HOUR_WIDTH_PX, 36);
+
+          const effLeft = task.es * HOUR_WIDTH_PX;
+          const effWidth = Math.max(task.duration * HOUR_WIDTH_PX, 36);
+
+          const barBgClass = isCritHighlight
+            ? 'critical-path-bar border-2 border-red-300 text-white z-20'
+            : `${cStyle.bg} border border-white/20 text-white ${isDimmed ? 'opacity-60 hover:opacity-95' : 'opacity-95'} z-10`;
+
+          const conflictClass = task.hasConflict ? 'conflict-ring' : '';
+
+          const rowLeftBg = isCritHighlight
+            ? 'bg-red-50/95 dark:bg-red-950/35 border-l-4 border-l-red-600'
+            : task.hasConflict
+              ? 'bg-amber-50/95 dark:bg-amber-950/30 border-l-4 border-l-amber-500'
+              : 'bg-white dark:bg-slate-900';
+
+          const effectiveGhostHTML = task.hasConflict ? `
+            <div style="left: ${effLeft}px; width: ${effWidth}px;"
+                 title="Effectief uitvoeringsvenster na voorganger (${formatShutdownTime(task.es).label} → ${formatShutdownTime(task.ef).label})"
+                 class="absolute h-11 rounded-xl border-2 border-dashed border-amber-500 bg-amber-500/10 dark:bg-amber-400/10 pointer-events-none z-0 flex items-center justify-end pr-2">
+              <span class="text-[9px] font-mono font-bold text-amber-700 dark:text-amber-300 bg-amber-100/90 dark:bg-slate-900/90 px-1.5 py-0.5 rounded">Eff. start</span>
+            </div>
+          ` : '';
+
+          const calBadge = `${task.calendarInfo.daysPerWeek}d×${task.calendarInfo.hoursPerDay}u`;
+
+          return `
+            <div style="height: ${ROW_HEIGHT_PX}px" class="flex border-b border-slate-200/80 dark:border-slate-800/80 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors group">
+              <div style="width: ${leftColWidth}px" onclick="openTaskModal('${task.id}')" class="sticky left-0 z-30 shrink-0 ${rowLeftBg} px-3.5 py-2 border-r border-slate-200 dark:border-slate-800 cursor-pointer flex flex-col justify-center">
+                <div class="flex items-center justify-between gap-1.5">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    ${task.isCritical ? '<span class="px-1.5 py-0.2 rounded bg-red-600 text-white text-[9px] font-extrabold tracking-wider shrink-0">RODE DRAAD</span>' : ''}
+                    ${task.hasConflict ? `<span title="Start ${task.conflictHours}u vóór einde voorganger" class="px-1.5 py-0.2 rounded bg-amber-500 text-slate-950 text-[9px] font-extrabold shrink-0"><i class="fa-solid fa-triangle-exclamation mr-0.5"></i>-${task.conflictHours}u</span>` : ''}
+                    <span class="font-mono font-bold text-xs text-slate-900 dark:text-white shrink-0">${escapeHTML(task.woNumber)}${task.actNumber ? '#' + escapeHTML(task.actNumber) : ''}</span>
+                    <span class="font-mono text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 truncate">${escapeHTML(task.tag)}</span>
+                  </div>
+                  <span class="text-[10px] font-mono font-bold shrink-0 ${task.isCritical ? 'text-red-600 dark:text-red-400' : 'text-slate-400'}">
+                    ${task.isCritical ? '0u speling' : `+${task.slack}u`}
+                  </span>
+                </div>
+                <div class="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate mt-1" title="${escapeHTML(task.name)}">
+                  ${escapeHTML(task.name)}
+                </div>
+                <div class="flex items-center justify-between gap-2 mt-1.5">
+                  <span class="text-[10px] font-mono px-1.5 py-0.5 rounded border ${ptwStyle.cls} flex items-center gap-1">
+                    <i class="fa-solid ${ptwStyle.icon} text-[9px]"></i> ${startFmt.dateNL.split(' ').slice(0, 2).join(' ')}
+                  </span>
+                  <span title="Kalender ${escapeHTML(task.contractor)}: ${task.calendarInfo.daysPerWeek} dagen/week × ${task.calendarInfo.hoursPerDay}u/dag" class="text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-400 truncate max-w-[140px]">
+                    ${escapeHTML(task.contractor)} (${calBadge})
+                  </span>
+                </div>
+              </div>
+
+              <div style="width: ${timelineWidth}px" class="relative shrink-0 h-full flex items-center">
+                <div class="absolute inset-0 flex pointer-events-none">
+                  ${Array.from({ length: totalDays }).map(() => `
+                    <div style="width: ${6 * HOUR_WIDTH_PX}px" class="h-full border-r border-slate-100 dark:border-slate-800/60 bg-slate-900/[0.02] dark:bg-indigo-950/15"></div>
+                    <div style="width: ${12 * HOUR_WIDTH_PX}px" class="h-full border-r border-slate-100 dark:border-slate-800/60"></div>
+                    <div style="width: ${6 * HOUR_WIDTH_PX}px" class="h-full border-r border-slate-300/80 dark:border-slate-700/80 bg-slate-900/[0.02] dark:bg-indigo-950/15"></div>
+                  `).join('')}
+                </div>
+
+                ${effectiveGhostHTML}
+
+                <div data-task-id="${task.id}"
+                     onmousedown="startBarDrag(event, '${task.id}')"
+                     ontouchstart="startBarTouchDrag(event, '${task.id}')"
+                     style="left: ${barLeft}px; width: ${barWidth}px;"
+                     title="Order ${escapeHTML(task.woNumber)} (Act. ${escapeHTML(task.actNumber || '-')}): ${escapeHTML(task.name)} • Start ${startFmt.label} • ${task.duration}u (~${task.calDaysNeeded} werkdag(en) à ${task.calendarInfo.hoursPerDay}u)"
+                     class="gantt-bar absolute h-11 rounded-xl px-2.5 py-1 flex flex-col justify-between cursor-grab active:cursor-grabbing select-none shadow-md transition-opacity ${barBgClass} ${conflictClass}">
+                  <div class="absolute bottom-0 left-0 h-1 bg-white/85 rounded-bl-xl transition-all" style="width: ${task.progress}%"></div>
+
+                  <div class="flex items-center justify-between gap-1 text-[10px] font-mono font-bold leading-none">
+                    <span class="truncate">${task.hasConflict ? '⚠️ ' : ''}${escapeHTML(task.woNumber)}#${escapeHTML(task.actNumber || '')} • ${task.duration}u</span>
+                    <span class="shrink-0 bg-black/25 px-1 rounded">${task.progress}%</span>
+                  </div>
+                  <div class="text-[11px] font-semibold truncate leading-tight">
+                    ${escapeHTML(task.name)}
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        bodyHTML = `
+          <div class="relative">
+            <svg id="ganttLinksSvg"
+                 width="${timelineWidth}"
+                 height="${totalRowsHeight}"
+                 style="left: ${leftColWidth}px; top: 0;"
+                 class="absolute pointer-events-none z-[22] overflow-visible">
+              ${svgContent}
+            </svg>
+            ${rowsHTML}
+          </div>
+        `;
+      }
+
+      container.innerHTML = `
+        <div style="min-width: ${leftColWidth + timelineWidth}px">
+          <div class="flex sticky top-0 z-30 border-b border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800">
+            <div style="width: ${leftColWidth}px" class="sticky left-0 z-40 shrink-0 px-3.5 py-2 bg-slate-100 dark:bg-slate-800 border-r border-slate-300 dark:border-slate-700 flex items-center justify-between">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">Order / Activiteit</span>
+              <span class="text-[11px] font-mono text-slate-500">${filtered.length} taken • ${totalDays}d</span>
+            </div>
+            <div class="flex flex-col">
+              <div class="flex">${daysHeaderHTML}</div>
+              <div class="flex border-t border-slate-200 dark:border-slate-700">${shiftsHeaderHTML}</div>
+            </div>
+          </div>
+          ${bodyHTML}
+        </div>
+      `;
+    }
+
+    function setAllOrdersExpanded(expand) {
+      const orderNums = new Set(tasks.map(t => t.woNumber));
+      if (expand) {
+        orderNums.forEach(n => expandedOrders.add(n));
+      } else {
+        expandedOrders.clear();
+      }
+      renderAll();
+    }
+
+    function toggleOrderAccordion(orderNumber) {
+      if (expandedOrders.has(orderNumber)) {
+        expandedOrders.delete(orderNumber);
+      } else {
+        expandedOrders.add(orderNumber);
+      }
+      renderAll();
+    }
+
+    function renderOrdersAccordion(cpm) {
+      const container = document.getElementById('ordersAccordionContainer');
+      const filtered = getFilteredTasks(cpm);
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-8 text-center text-sm text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-800">
+            Geen SAP-orders gevonden voor de huidige filterselectie.
+          </div>
+        `;
+        return;
+      }
+
+      const grouped = new Map();
+      filtered.forEach(t => {
+        if (!grouped.has(t.woNumber)) {
+          grouped.set(t.woNumber, {
+            orderNumber: t.woNumber,
+            orderDescription: t.orderDescription || t.name,
+            tag: t.tag,
+            melding: t.melding,
+            revisie: t.revisie,
+            items: []
+          });
+        }
+        grouped.get(t.woNumber).items.push(t);
+      });
+
+      container.innerHTML = Array.from(grouped.values()).map(grp => {
+        const isOpen = expandedOrders.has(grp.orderNumber);
+        const totalHours = grp.items.reduce((s, x) => s + x.duration, 0);
+        const avgProgress = grp.items.length
+          ? Math.round(grp.items.reduce((s, x) => s + x.progress, 0) / grp.items.length)
+          : 0;
+        const hasCrit = grp.items.some(x => x.isCritical);
+        const earliestStart = Math.min(...grp.items.map(x => x.startHour));
+        const startFmt = formatShutdownTime(earliestStart);
+
+        const subRowsHTML = grp.items.map(act => {
+          const sFmt = formatShutdownTime(act.startHour);
+          const eFmt = formatShutdownTime(act.ef);
+          const cStyle = getContractorStyle(act.contractor);
+          const cal = act.calendarInfo;
+          return `
+            <div onclick="openTaskModal('${act.id}')" class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-2.5 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-slate-100 dark:hover:bg-slate-800 border-t border-slate-200/70 dark:border-slate-800 cursor-pointer text-xs transition-colors">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="font-mono font-bold text-[11px] px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 shrink-0">
+                  Act. ${escapeHTML(act.actNumber || '-')}
+                </span>
+                ${act.isCritical ? '<span class="px-1.5 py-0.2 rounded bg-red-600 text-white text-[9px] font-extrabold shrink-0">RODE DRAAD</span>' : ''}
+                <span class="font-semibold text-slate-800 dark:text-slate-200 truncate">${escapeHTML(act.name)}</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono shrink-0">
+                <span class="px-2 py-0.5 rounded border ${cStyle.badge} font-sans font-bold">
+                  ${escapeHTML(act.contractor)} (${cal.daysPerWeek}d×${cal.hoursPerDay}u)
+                </span>
+                <span class="text-slate-500 dark:text-slate-400">${sFmt.dateNL} ${sFmt.hh} → ${eFmt.hh}</span>
+                <span class="font-bold text-slate-900 dark:text-white">${act.duration}u</span>
+                <span class="text-indigo-600 dark:text-indigo-400 font-bold">${act.progress}%</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border ${hasCrit && rodeDraadActive ? 'border-red-500/50' : 'border-slate-200 dark:border-slate-800'} shadow-sm overflow-hidden">
+            <div onclick="toggleOrderAccordion('${escapeHTML(grp.orderNumber)}')" class="px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-2 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+              <div class="flex items-center gap-3 min-w-0">
+                <i class="fa-solid ${isOpen ? 'fa-chevron-down' : 'fa-chevron-right'} text-slate-400 text-xs w-3"></i>
+                <span class="font-mono font-extrabold text-xs sm:text-sm px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 shrink-0">
+                  Order ${escapeHTML(grp.orderNumber)}
+                </span>
+                <div class="min-w-0">
+                  <div class="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white truncate">${escapeHTML(grp.orderDescription)}</div>
+                  <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-2 mt-0.5">
+                    <span>${escapeHTML(grp.tag)}</span>
+                    ${grp.melding ? `<span>• Melding ${escapeHTML(grp.melding)}</span>` : ''}
+                    <span>• Start ${startFmt.dateNL}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center gap-3 text-xs font-mono shrink-0 pl-6 md:pl-0">
+                <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold">${grp.items.length} taken</span>
+                <span class="font-bold text-slate-900 dark:text-white">${totalHours}u</span>
+                <span class="font-bold text-emerald-600 dark:text-emerald-400">${avgProgress}%</span>
+              </div>
+            </div>
+            ${isOpen ? subRowsHTML : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    let dragState = null;
+
+    function updateDragPreviewPosition(newStart) {
+      if (!dragState) return;
+      dragState.barEl.style.left = `${newStart * HOUR_WIDTH_PX}px`;
+      dragState.pendingStartHour = newStart;
+
+      const svgEl = document.getElementById('ganttLinksSvg');
+      if (svgEl && lastFilteredGanttTasks.length > 0) {
+        const overrides = new Map([[dragState.taskId, newStart]]);
+        svgEl.innerHTML = buildDependencySvgContent(lastFilteredGanttTasks, overrides);
+      }
+    }
+
+    function startBarDrag(e, taskId) {
+      if (e.button !== 0) return;
+      e.stopPropagation();
+      const task = tasks.find(t => t.id === taskId);
+      if (!task) return;
+
+      dragState = {
+        taskId,
+        startX: e.clientX,
+        initialStartHour: task.startHour,
+        hasMoved: false,
+        barEl: e.currentTarget
+      };
+
+      window.addEventListener('mousemove', onBarDragMove);
+      window.addEventListener('mouseup', onBarDragEnd);
+    }
+
+    function onBarDragMove(e) {
+      if (!dragState) return;
+      const deltaX = e.clientX - dragState.startX;
+      if (Math.abs(deltaX) > 4) dragState.hasMoved = true;
+
+      const deltaHours = Math.round(deltaX / HOUR_WIDTH_PX);
+      const newStart = Math.max(0, dragState.initialStartHour + deltaHours);
+      updateDragPreviewPosition(newStart);
+    }
+
+    function onBarDragEnd() {
+      window.removeEventListener('mousemove', onBarDragMove);
+      window.removeEventListener('mouseup', onBarDragEnd);
+
+      if (!dragState) return;
+      const { taskId, hasMoved, pendingStartHour } = dragState;
+      dragState = null;
+
+      if (!hasMoved) {
+        openTaskModal(taskId);
+        return;
+      }
+
+      if (pendingStartHour !== undefined) {
+        const task = tasks.find(t => t.id === taskId);
+        if (task && task.startHour !== pendingStartHour) {
+          task.startHour = pendingStartHour;
+          saveTasks();
+          renderAll();
+          const fmt = formatShutdownTime(pendingStartHour);
+          const node = lastCpmResult ? lastCpmResult.enrichedMap.get(taskId) : null;
+          if (node && node.hasConflict) {
+            showToast(`${task.woNumber} op ${fmt.label} (Let op: ${node.conflictHours}u overlap)`, true);
+          } else {
+            showToast(`${task.woNumber} verplaatst naar ${fmt.label}`);
+          }
+        } else {
+          renderAll();
+        }
+      }
+    }
+
+    function startBarTouchDrag(e, taskId) {
+      if (e.touches.length !== 1) return;
+      const task = tasks.find(t => t.id === taskId);
+      if (!task) return;
+
+      dragState = {
+        taskId,
+        startX: e.touches[0].clientX,
+        initialStartHour: task.startHour,
+        hasMoved: false,
+        barEl: e.currentTarget
+      };
+
+      window.addEventListener('touchmove', onBarTouchMove, { passive: false });
+      window.addEventListener('touchend', onBarTouchEnd);
+    }
+
+    function onBarTouchMove(e) {
+      if (!dragState) return;
+      e.preventDefault();
+      const deltaX = e.touches[0].clientX - dragState.startX;
+      if (Math.abs(deltaX) > 5) dragState.hasMoved = true;
+
+      const deltaHours = Math.round(deltaX / HOUR_WIDTH_PX);
+      const newStart = Math.max(0, dragState.initialStartHour + deltaHours);
+      updateDragPreviewPosition(newStart);
+    }
+
+    function onBarTouchEnd() {
+      window.removeEventListener('touchmove', onBarTouchMove);
+      window.removeEventListener('touchend', onBarTouchEnd);
+
+      if (!dragState) return;
+      const { taskId, hasMoved, pendingStartHour } = dragState;
+      dragState = null;
+
+      if (!hasMoved) {
+        openTaskModal(taskId);
+        return;
+      }
+
+      if (pendingStartHour !== undefined) {
+        const task = tasks.find(t => t.id === taskId);
+        if (task && task.startHour !== pendingStartHour) {
+          task.startHour = pendingStartHour;
+          saveTasks();
+          renderAll();
+          const fmt = formatShutdownTime(pendingStartHour);
+          showToast(`${task.woNumber} verplaatst naar ${fmt.label}`);
+        } else {
+          renderAll();
+        }
+      }
+    }
+
+    function renderTable(cpm) {
+      const tbody = document.getElementById('tasksTableBody');
+      const filtered = getFilteredTasks(cpm);
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="11" class="py-10 text-center text-slate-500 dark:text-slate-400">
+              Geen taken gevonden voor de huidige filterselectie.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(task => {
+        const startFmt = formatShutdownTime(task.startHour);
+        const endFmt = formatShutdownTime(task.ef);
+        const cStyle = getContractorStyle(task.contractor);
+        const ptwStyle = PTW_STYLES[task.ptwStatus] || PTW_STYLES['Niet gestart'];
+        const isCritHighlight = rodeDraadActive && task.isCritical;
+        const cal = task.calendarInfo;
+
+        const rowBg = isCritHighlight
+          ? 'bg-red-50/70 dark:bg-red-950/25 hover:bg-red-100/70 dark:hover:bg-red-950/40'
+          : task.hasConflict
+            ? 'bg-amber-50/70 dark:bg-amber-950/25 hover:bg-amber-100/60 dark:hover:bg-amber-950/40'
+            : 'hover:bg-slate-50 dark:hover:bg-slate-800/50';
+
+        return `
+          <tr class="${rowBg} transition-colors">
+            <td class="py-3 px-3 text-center">
+              ${task.isCritical
+                ? '<span title="Onderdeel van de Rode Draad (0u speling)" class="inline-flex items-center justify-center px-2 py-0.5 rounded-md bg-red-600 text-white text-[10px] font-extrabold tracking-wider shadow-sm">RODE DRAAD</span>'
+                : '<span class="text-[10px] text-slate-400 font-mono">Parallel</span>'}
+            </td>
+
+            <td class="py-3 px-3 font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">
+              ${escapeHTML(task.woNumber)}${task.actNumber ? `<span class="text-indigo-600 dark:text-indigo-400"> / ${escapeHTML(task.actNumber)}</span>` : ''}
+              ${task.hasConflict ? `<div class="text-[10px] text-amber-600 dark:text-amber-400 font-semibold mt-0.5">⚠️ Overlap -${task.conflictHours}u</div>` : ''}
+            </td>
+
+            <td class="py-3 px-3 whitespace-nowrap">
+              <div class="flex flex-col gap-1">
+                <span class="font-mono font-bold text-[11px] text-slate-700 dark:text-slate-200">${escapeHTML(task.ptwNumber)}</span>
+                <select onchange="quickUpdatePtw('${task.id}', this.value)" class="text-[11px] font-semibold px-2 py-1 rounded-lg border ${ptwStyle.cls} outline-none cursor-pointer">
+                  <option value="Vrijgegeven" ${task.ptwStatus === 'Vrijgegeven' ? 'selected' : ''}>🟢 Vrijgegeven</option>
+                  <option value="In aanvraag" ${task.ptwStatus === 'In aanvraag' ? 'selected' : ''}>🟡 In aanvraag</option>
+                  <option value="Wacht op LOTO/Veiligstellen" ${task.ptwStatus === 'Wacht op LOTO/Veiligstellen' ? 'selected' : ''}>🟠 Wacht op LOTO</option>
+                  <option value="Niet gestart" ${task.ptwStatus === 'Niet gestart' ? 'selected' : ''}>⚪ Niet gestart</option>
+                </select>
+              </div>
+            </td>
+
+            <td class="py-3 px-3 max-w-xs">
+              <div class="font-bold text-slate-900 dark:text-white truncate" title="${escapeHTML(task.name)}">${escapeHTML(task.name)}</div>
+              <div class="flex items-center gap-2 mt-0.5">
+                <span class="font-mono text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 truncate">${escapeHTML(task.tag)}</span>
+                ${task.orderDescription ? `<span class="text-[10px] text-slate-400 truncate">${escapeHTML(task.orderDescription)}</span>` : ''}
+              </div>
+            </td>
+
+            <td class="py-3 px-3 whitespace-nowrap">
+              <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold border ${cStyle.badge}">
+                ${escapeHTML(task.contractor)}
+              </span>
+              <div class="text-[10px] font-mono text-slate-400 mt-0.5">${cal.daysPerWeek}d/wk • ${cal.hoursPerDay}u/d</div>
+            </td>
+
+            <td class="py-3 px-3 whitespace-nowrap font-mono text-[11px] text-slate-600 dark:text-slate-300">
+              ${startFmt.dateNL} • ${startFmt.hh}
+            </td>
+
+            <td class="py-3 px-3 text-right whitespace-nowrap font-mono font-bold text-slate-900 dark:text-slate-100">
+              ${task.duration}u
+            </td>
+
+            <td class="py-3 px-3 whitespace-nowrap font-mono text-[11px] text-slate-600 dark:text-slate-300">
+              ${endFmt.dateNL} • ${endFmt.hh}
+            </td>
+
+            <td class="py-3 px-3 text-right whitespace-nowrap font-mono font-bold">
+              ${task.isCritical
+                ? '<span class="text-red-600 dark:text-red-400">0u</span>'
+                : `<span class="text-emerald-600 dark:text-emerald-400">+${task.slack}u</span>`}
+            </td>
+
+            <td class="py-3 px-3 whitespace-nowrap">
+              <div class="flex items-center gap-2">
+                <input type="range" min="0" max="100" step="10" value="${task.progress}"
+                       onchange="quickUpdateProgress('${task.id}', this.value)"
+                       class="w-20 accent-indigo-600 cursor-pointer">
+                <span class="font-mono font-bold text-[11px] w-9 text-right">${task.progress}%</span>
+              </div>
+              <div class="text-[10px] font-semibold mt-0.5 ${task.status === 'Vertraagd' ? 'text-red-500' : task.status === 'Gereed' ? 'text-emerald-500' : 'text-slate-400'}">
+                ${escapeHTML(task.status)}
+              </div>
+            </td>
+
+            <td class="py-3 px-3 text-right whitespace-nowrap">
+              <button onclick="openTaskModal('${task.id}')" title="Bewerken" class="p-2 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 transition-colors">
+                <i class="fa-solid fa-pen-to-square"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function toggleRodeDraadMode() {
+      rodeDraadActive = !rodeDraadActive;
+      const btn = document.getElementById('rodeDraadToggleBtn');
+      const banner = document.getElementById('rodeDraadBanner');
+
+      if (rodeDraadActive) {
+        btn.className = 'flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all border shadow-sm bg-red-600 text-white border-red-500 shadow-red-600/30';
+        btn.innerHTML = `
+          <span class="relative flex h-2.5 w-2.5">
+            <span id="rdPing" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-white"></span>
+          </span>
+          <span>Rode Draad: AAN</span>
+        `;
+        banner.classList.remove('hidden');
+      } else {
+        btn.className = 'flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all border shadow-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700';
+        btn.innerHTML = `
+          <span class="h-2.5 w-2.5 rounded-full bg-slate-400"></span>
+          <span>Rode Draad: UIT</span>
+        `;
+        banner.classList.add('hidden');
+      }
+      renderAll();
+    }
+
+    function switchView(view) {
+      currentView = view;
+      const ganttSec = document.getElementById('section-gantt');
+      const ordersSec = document.getElementById('section-orders');
+      const tableSec = document.getElementById('section-table');
+
+      const ganttBtn = document.getElementById('viewBtn-gantt');
+      const ordersBtn = document.getElementById('viewBtn-orders');
+      const tableBtn = document.getElementById('viewBtn-table');
+
+      const activeCls = ['bg-white', 'dark:bg-slate-700', 'text-slate-900', 'dark:text-white', 'shadow-sm'];
+      const inactiveCls = ['text-slate-600', 'dark:text-slate-300'];
+
+      [ganttBtn, ordersBtn, tableBtn].forEach(b => {
+        b.classList.remove(...activeCls);
+        b.classList.add(...inactiveCls);
+      });
+
+      ganttSec.classList.add('hidden');
+      ordersSec.classList.add('hidden');
+      tableSec.classList.add('hidden');
+
+      if (view === 'gantt') {
+        ganttSec.classList.remove('hidden');
+        ganttBtn.classList.add(...activeCls);
+        ganttBtn.classList.remove(...inactiveCls);
+      } else if (view === 'orders') {
+        ordersSec.classList.remove('hidden');
+        ordersBtn.classList.add(...activeCls);
+        ordersBtn.classList.remove(...inactiveCls);
+      } else {
+        tableSec.classList.remove('hidden');
+        tableBtn.classList.add(...activeCls);
+        tableBtn.classList.remove(...inactiveCls);
+      }
+      renderAll();
+    }
+
+    function quickUpdatePtw(id, newStatus) {
+      const task = tasks.find(t => t.id === id);
+      if (!task) return;
+      task.ptwStatus = newStatus;
+      saveTasks();
+      renderAll();
+      showToast(`${task.ptwNumber} status: ${newStatus}`);
+    }
+
+    function quickUpdateProgress(id, newVal) {
+      const task = tasks.find(t => t.id === id);
+      if (!task) return;
+      const pct = Number(newVal);
+      task.progress = pct;
+      if (pct === 100) task.status = 'Gereed';
+      else if (pct > 0 && task.status === 'Niet gestart') task.status = 'In uitvoering';
+      else if (pct === 0 && task.status === 'Gereed') task.status = 'Niet gestart';
+      saveTasks();
+      renderAll();
+    }
+
+    function autoScheduleFromDependencies() {
+      document.getElementById('actionMenu').classList.add('hidden');
+      sanitizeTasksGraph();
+
+      let changed = true;
+      let guard = 0;
+      const maxLoops = tasks.length + 5;
+
+      while (changed && guard < maxLoops) {
+        changed = false;
+        guard++;
+        tasks.forEach(t => {
+          if (t.predecessorId) {
+            const pred = tasks.find(p => p.id === t.predecessorId);
+            if (pred) {
+              const expectedStart = pred.startHour + pred.duration;
+              if (t.startHour !== expectedStart) {
+                t.startHour = expectedStart;
+                changed = true;
+              }
+            }
+          }
+        });
+      }
+
+      saveTasks();
+      renderAll();
+      showToast('Starttijden strak aangesloten op voorganger-keten');
+    }
+
+    function resolveConflictsOnly() {
+      document.getElementById('actionMenu').classList.add('hidden');
+      sanitizeTasksGraph();
+
+      const cpm = calculateCriticalPath();
+      let resolvedCount = 0;
+
+      tasks.forEach(t => {
+        const enriched = cpm.enrichedMap.get(t.id);
+        if (enriched && t.startHour < enriched.es) {
+          t.startHour = enriched.es;
+          resolvedCount++;
+        }
+      });
+
+      saveTasks();
+      renderAll();
+      showToast(resolvedCount > 0
+        ? `${resolvedCount} keten-overlap(s) opgelost`
+        : 'Geen keten-overlaps gevonden');
+    }
+
+    function onPredecessorSelectChange() {
+      const taskId = document.getElementById('taskId').value;
+      const predId = document.getElementById('predecessorId').value;
+      if (!predId || taskId) return;
+
+      const cpm = lastCpmResult || calculateCriticalPath();
+      const pred = cpm.enrichedMap.get(predId);
+      if (!pred) return;
+
+      const parts = hourToDateParts(pred.ef);
+      document.getElementById('startDateInput').value = parts.dateISO;
+      document.getElementById('startHourOfDay').value = parts.hourOfDay;
+    }
+
+    function openTaskModal(id = null) {
+      const modal = document.getElementById('taskModal');
+      const form = document.getElementById('taskForm');
+      const delBtn = document.getElementById('deleteTaskBtn');
+      const predSelect = document.getElementById('predecessorId');
+
+      form.reset();
+      populateModalTimeSelectors();
+
+      const forbiddenIds = id ? getDescendants(id) : new Set();
+      if (id) forbiddenIds.add(id);
+
+      predSelect.innerHTML = `<option value="">-- Geen voorganger (Startpunt) --</option>` +
+        tasks
+          .filter(t => !forbiddenIds.has(t.id))
+          .map(t => `<option value="${t.id}">${escapeHTML(t.woNumber)}${t.actNumber ? '#' + escapeHTML(t.actNumber) : ''} — ${escapeHTML(t.name.substring(0, 38))} (${t.duration}u)</option>`)
+          .join('');
+
+      if (id) {
+        const t = tasks.find(item => item.id === id);
+        if (!t) return;
+
+        document.getElementById('modalTitle').textContent = `Taak Bewerken — Order ${t.woNumber}${t.actNumber ? ' / Act. ' + t.actNumber : ''}`;
+        document.getElementById('taskId').value = t.id;
+        document.getElementById('woNumber').value = t.woNumber;
+        document.getElementById('actNumberInput').value = t.actNumber || '';
+        document.getElementById('equipmentTag').value = t.tag;
+        document.getElementById('orderDescInput').value = t.orderDescription || '';
+        document.getElementById('taskName').value = t.name;
+        document.getElementById('ptwNumber').value = t.ptwNumber;
+        document.getElementById('ptwStatus').value = t.ptwStatus;
+        document.getElementById('contractor').value = t.contractor;
+        document.getElementById('predecessorId').value = (!forbiddenIds.has(t.predecessorId) ? t.predecessorId : '') || '';
+
+        const parts = hourToDateParts(t.startHour);
+        document.getElementById('startDateInput').value = parts.dateISO;
+        document.getElementById('startHourOfDay').value = parts.hourOfDay;
+
+        document.getElementById('durationHours').value = t.duration;
+        document.getElementById('execStatus').value = t.status;
+        document.getElementById('progressPct').value = t.progress;
+        document.getElementById('progressLabel').textContent = `${t.progress}%`;
+
+        const cal = getContractorCalendar(t.contractor);
+        document.getElementById('modalContractorCalHint').textContent =
+          `Kalender ${t.contractor}: ${cal.daysPerWeek} dagen/week × ${cal.hoursPerDay}u/dag`;
+
+        delBtn.classList.remove('hidden');
+      } else {
+        const defaultStartParts = hourToDateParts(6);
+        document.getElementById('modalTitle').textContent = 'Nieuwe Order / Activiteit';
+        document.getElementById('taskId').value = '';
+        document.getElementById('woNumber').value = `40180${tasks.length + 1}`;
+        document.getElementById('actNumberInput').value = '10';
+        document.getElementById('ptwNumber').value = `PTW-${2026}-${900 + tasks.length}`;
+        document.getElementById('startDateInput').value = defaultStartParts.dateISO;
+        document.getElementById('startHourOfDay').value = '6';
+        document.getElementById('progressLabel').textContent = '0%';
+        document.getElementById('modalContractorCalHint').textContent = '';
+        delBtn.classList.add('hidden');
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    function closeTaskModal() {
+      document.getElementById('taskModal').classList.add('hidden');
+    }
+
+    function syncProgressWithStatus() {
+      const status = document.getElementById('execStatus').value;
+      const slider = document.getElementById('progressPct');
+      if (status === 'Gereed') {
+        slider.value = 100;
+        document.getElementById('progressLabel').textContent = '100%';
+      } else if (status === 'Niet gestart') {
+        slider.value = 0;
+        document.getElementById('progressLabel').textContent = '0%';
+      }
+    }
+
+    function saveTask(e) {
+      e.preventDefault();
+      const id = document.getElementById('taskId').value;
+      const candidatePredId = document.getElementById('predecessorId').value;
+
+      if (wouldCreateCycle(id, candidatePredId)) {
+        showToast('Circulaire afhankelijkheid geblokkeerd: kies een andere voorganger', true);
+        return;
+      }
+
+      const dateVal = document.getElementById('startDateInput').value;
+      const hourOfDay = Math.min(23, Math.max(0, Number(document.getElementById('startHourOfDay').value) || 0));
+      const startHour = dateAndHourToAbsHour(dateVal, hourOfDay);
+
+      const contractorName = document.getElementById('contractor').value.trim();
+      if (contractorName && !contractorCalendars[contractorName]) {
+        contractorCalendars[contractorName] = { daysPerWeek: 5, hoursPerDay: 8, startHour: 7 };
+        saveCalendars();
+      }
+
+      const existing = id ? tasks.find(t => t.id === id) : null;
+
+      const payload = {
+        id: id || 't_' + Date.now(),
+        woNumber: document.getElementById('woNumber').value.trim(),
+        actNumber: document.getElementById('actNumberInput').value.trim(),
+        orderDescription: document.getElementById('orderDescInput').value.trim(),
+        melding: existing ? (existing.melding || '') : '',
+        ordersoort: existing ? (existing.ordersoort || '') : '',
+        revisie: existing ? (existing.revisie || '') : '',
+        sorteerveld: existing ? (existing.sorteerveld || '') : '',
+        ptwNumber: document.getElementById('ptwNumber').value.trim(),
+        ptwStatus: document.getElementById('ptwStatus').value,
+        name: document.getElementById('taskName').value.trim(),
+        tag: document.getElementById('equipmentTag').value.trim(),
+        contractor: contractorName,
+        predecessorId: candidatePredId,
+        startHour,
+        duration: Math.max(1, Math.round(Number(document.getElementById('durationHours').value) || 1)),
+        status: document.getElementById('execStatus').value,
+        progress: Number(document.getElementById('progressPct').value),
+        isSeedDemo: false
+      };
+
+      if (id) {
+        const idx = tasks.findIndex(t => t.id === id);
+        if (idx !== -1) tasks[idx] = payload;
+        showToast(`Order ${payload.woNumber} bijgewerkt`);
+      } else {
+        tasks.push(payload);
+        showToast(`Order ${payload.woNumber} toegevoegd aan planning`);
+      }
+
+      sanitizeTasksGraph();
+      saveTasks();
+      closeTaskModal();
+      renderAll();
+    }
+
+    function deleteTask() {
+      const id = document.getElementById('taskId').value;
+      if (!id) return;
+      tasks.forEach(t => {
+        if (t.predecessorId === id) t.predecessorId = '';
+      });
+      tasks = tasks.filter(t => t.id !== id);
+      saveTasks();
+      closeTaskModal();
+      renderAll();
+      showToast('Taak verwijderd');
+    }
+
+    function csvEscape(val) {
+      const str = String(val ?? '');
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+
+    function exportToCSV() {
+      document.getElementById('actionMenu').classList.add('hidden');
+      const cpm = calculateCriticalPath();
+      const headers = [
+        'Rode_Draad',
+        'SAP_Order',
+        'Activiteit',
+        'Order_Omschrijving',
+        'Taak_Omschrijving',
+        'Functieplaats',
+        'Contractor',
+        'Kalender_Dagen_Per_Week',
+        'Kalender_Uren_Per_Dag',
+        'Startdatum',
+        'Startuur',
+        'Doorlooptijd_Uren',
+        'Effectief_Einde',
+        'Speling_Uren',
+        'PTW_Status',
+        'Voortgang_Pct',
+        'Status'
+      ];
+
+      const rows = Array.from(cpm.enrichedMap.values())
+        .sort((a, b) => a.es - b.es)
+        .map(t => {
+          const sFmt = formatShutdownTime(t.startHour);
+          const eFmt = formatShutdownTime(t.ef);
+          return [
+            t.isCritical ? 'JA' : 'NEE',
+            csvEscape(t.woNumber),
+            csvEscape(t.actNumber || ''),
+            csvEscape(t.orderDescription || ''),
+            csvEscape(t.name),
+            csvEscape(t.tag),
+            csvEscape(t.contractor),
+            t.calendarInfo.daysPerWeek,
+            t.calendarInfo.hoursPerDay,
+            csvEscape(sFmt.dateISO),
+            csvEscape(sFmt.hh),
+            t.duration,
+            csvEscape(`${eFmt.dateISO} ${eFmt.hh}`),
+            t.slack,
+            csvEscape(t.ptwStatus),
+            t.progress,
+            csvEscape(t.status)
+          ].join(';');
+        });
+
+      const csvString = '\uFEFF' + [headers.join(';'), ...rows].join('\r\n');
+      const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', 'STO_SAP_Orders_Taken_Planning.csv');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      showToast('CSV-bestand veilig geëxporteerd');
+    }
+
+    function toggleActionMenu() {
+      document.getElementById('actionMenu').classList.toggle('hidden');
+    }
+
+    function requestResetDemo() {
+      document.getElementById('actionMenu').classList.add('hidden');
+      document.getElementById('resetModal').classList.remove('hidden');
+    }
+
+    function closeResetModal() {
+      document.getElementById('resetModal').classList.add('hidden');
+    }
+
+    function executeResetDemo() {
+      contractorCalendars = getDefaultContractorCalendars();
+      saveCalendars();
+      tasks = buildTasksFromSapSeed(SAP_SEED_ORDERS);
+      sanitizeTasksGraph();
+      saveTasks();
+      closeResetModal();
+      renderAll();
+      showToast('SAP demo-orders en taken hersteld');
+    }
+
+    function saveTasks() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          originMs: timelineOriginMs,
+          tasks
+        }));
+      } catch (e) {
+        console.error('Opslagfout:', e);
+      }
+    }
+
+    function loadTasks() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            tasks = parsed.length > 0 ? parsed : buildTasksFromSapSeed(SAP_SEED_ORDERS);
+          } else if (parsed && Array.isArray(parsed.tasks) && parsed.tasks.length > 0) {
+            if (Number.isFinite(Number(parsed.originMs))) {
+              timelineOriginMs = Number(parsed.originMs);
+            }
+            tasks = parsed.tasks;
+          } else {
+            tasks = buildTasksFromSapSeed(SAP_SEED_ORDERS);
+          }
+        } else {
+          tasks = buildTasksFromSapSeed(SAP_SEED_ORDERS);
+          saveTasks();
+        }
+      } catch (e) {
+        tasks = buildTasksFromSapSeed(SAP_SEED_ORDERS);
+      }
+      sanitizeTasksGraph();
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      html.classList.toggle('dark');
+      localStorage.setItem(THEME_KEY, html.classList.contains('dark') ? 'dark' : 'light');
+    }
+
+    function initTheme() {
+      const saved = localStorage.getItem(THEME_KEY);
+      if (saved === 'light') {
+        document.documentElement.classList.remove('dark');
+      } else {
+        document.documentElement.classList.add('dark');
+      }
+    }
+
+    let toastTimer;
+    function showToast(msg, isWarning = false) {
+      const el = document.getElementById('toast');
+      const icon = document.getElementById('toastIcon');
+      document.getElementById('toastText').textContent = msg;
+      icon.className = isWarning
+        ? 'fa-solid fa-triangle-exclamation text-amber-400 text-sm'
+        : 'fa-solid fa-circle-check text-emerald-400 text-sm';
+
+      el.classList.remove('translate-y-24', 'opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('translate-y-24', 'opacity-0');
+      }, 3200);
+    }
+
+    window.addEventListener('click', (e) => {
+      const menu = document.getElementById('actionMenu');
+      const btn = document.getElementById('actionMenuBtn');
+      if (menu && btn && !menu.contains(e.target) && !btn.contains(e.target)) {
+        menu.classList.add('hidden');
+      }
+    });
+
+    function renderAll() {
+      const cpm = calculateCriticalPath();
+      lastCpmResult = cpm;
+      updateFilterDropdowns();
+      renderDashboardAndChain(cpm);
+      renderGantt(cpm);
+      renderOrdersAccordion(cpm);
+      renderTable(cpm);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      loadCalendars();
+      loadTasks();
+      const firstTwo = Array.from(new Set(tasks.map(t => t.woNumber))).slice(0, 2);
+      firstTwo.forEach(n => expandedOrders.add(n));
+      renderAll();
+    });
+  </script>
+</body>
+</html>
