@@ -63,6 +63,20 @@
     .gantt-scroll::-webkit-scrollbar-thumb:hover {
       background: rgba(100, 116, 139, 0.7);
     }
+    /* Strakke uniforme dropdown-styling voor de filterbalk */
+    .clean-select {
+      appearance: none;
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%2364748b' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8' d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+      background-position: right 0.65rem center;
+      background-repeat: no-repeat;
+      background-size: 1.05rem 1.05rem;
+      padding-right: 2.1rem;
+    }
+    .dark .clean-select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%2394a3b8' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8' d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+    }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-red-500 selection:text-white">
@@ -262,76 +276,135 @@
     </section>
 
     <!-- RODE DRAAD KETEN OVERZICHT BALK -->
-    <section id="rodeDraadBanner" class="bg-gradient-to-r from-red-950/90 via-slate-900 to-slate-900 text-white rounded-2xl p-4 border border-red-500/40 shadow-md">
+    <section id="rodeDraadBanner" class="bg-gradient-to-r from-red-950/90 via-slate-900 to-slate-900 text-white rounded-2xl p-3.5 sm:px-4 border border-red-500/40 shadow-md">
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5 shrink-0">
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
           <span class="px-2.5 py-1 rounded-lg bg-red-600 text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 shadow-sm">
             <i class="fa-solid fa-fire-flame-curved"></i> Rode Draad Keten
           </span>
-          <span class="text-xs text-slate-300 hidden sm:inline">Bepalend pad (0u speling):</span>
+          <span id="rodeDraadSubLabel" class="text-xs text-slate-300">Handmatig &amp; kritiek pad:</span>
+          <button type="button" onclick="resetManualCriticalToAuto()" id="resetManualCritBtn" class="hidden text-[11px] font-semibold px-2.5 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-red-200 border border-red-400/30 transition-colors" title="Wis alle handmatige Rode Draad keuzes en gebruik weer automatische CPM-berekening">
+            <i class="fa-solid fa-rotate-left mr-1"></i>Reset naar Auto-CPM
+          </button>
         </div>
         <div id="criticalChainFlow" class="flex flex-wrap items-center gap-1.5 text-xs overflow-x-auto py-0.5"></div>
       </div>
     </section>
 
-    <!-- FILTERBALK & WEERGAVE TABS -->
-    <section class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-      <div class="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl w-full xl:w-auto">
-        <button onclick="switchView('gantt')" id="viewBtn-gantt" class="flex-1 xl:flex-none flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition-all">
-          <i class="fa-solid fa-bars-staggered text-red-500"></i>
-          <span>Gantt Tijdlijn</span>
-        </button>
-        <button onclick="switchView('orders')" id="viewBtn-orders" class="flex-1 xl:flex-none flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all">
-          <i class="fa-solid fa-folder-tree text-amber-500"></i>
-          <span>SAP Orders &amp; Subtaken</span>
-        </button>
-        <button onclick="switchView('table')" id="viewBtn-table" class="flex-1 xl:flex-none flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all">
-          <i class="fa-solid fa-table-list text-indigo-500"></i>
-          <span>Takenmatrix</span>
-        </button>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2">
-        <div class="relative flex-1 sm:flex-initial min-w-[200px]">
-          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-          <input type="text" id="searchInput" oninput="renderAll()" placeholder="Zoek order, act., functieplaats of taak..." class="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 text-xs font-medium outline-none transition-all">
+    <!-- WEERGAVEBALK & STRAK FILTERPANEEL (TWEE NETTE RIJEN) -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      <!-- Rij 1: Weergave Tabs links + Actieve teller & Exportknoppen rechts -->
+      <div class="px-4 py-3 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="inline-flex items-center bg-slate-100 dark:bg-slate-800/90 p-1 rounded-xl border border-slate-200/60 dark:border-slate-700/60 self-start sm:self-auto w-full sm:w-auto">
+          <button onclick="switchView('gantt')" id="viewBtn-gantt" class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition-all whitespace-nowrap">
+            <i class="fa-solid fa-bars-staggered text-red-500"></i>
+            <span>Gantt Tijdlijn</span>
+          </button>
+          <button onclick="switchView('orders')" id="viewBtn-orders" class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all whitespace-nowrap">
+            <i class="fa-solid fa-folder-tree text-amber-500"></i>
+            <span>SAP Orders &amp; Subtaken</span>
+          </button>
+          <button onclick="switchView('table')" id="viewBtn-table" class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all whitespace-nowrap">
+            <i class="fa-solid fa-table-list text-indigo-500"></i>
+            <span>Takenmatrix</span>
+          </button>
         </div>
 
-        <select id="orderFilter" onchange="renderAll()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 border border-transparent focus:border-indigo-500 outline-none max-w-[230px]">
-          <option value="ALL">Alle SAP Orders</option>
-        </select>
+        <!-- Rechts: Filterstatus badge + Wis filters + Excel + PDF netjes op één lijn -->
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <span id="filterActiveSummaryBadge" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/70 text-[11px] font-mono font-bold">
+            <i class="fa-solid fa-filter text-[10px]"></i>
+            <span id="filterActiveSummaryText">Filter actief</span>
+          </span>
 
-        <select id="contractorFilter" onchange="renderAll()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 border border-transparent focus:border-indigo-500 outline-none">
-          <option value="ALL">Alle Contractors</option>
-        </select>
+          <button id="clearFiltersBtn" onclick="clearAllFilters()" class="hidden items-center gap-1.5 h-9 px-3 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/60 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 text-xs font-bold transition-all whitespace-nowrap" title="Alle actieve filters direct wissen">
+            <i class="fa-solid fa-filter-circle-xmark"></i>
+            <span>Wis filters</span>
+          </button>
 
-        <select id="ptwFilter" onchange="renderAll()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 border border-transparent focus:border-indigo-500 outline-none">
-          <option value="ALL">Alle PTW-statussen</option>
-          <option value="Vrijgegeven">🟢 Vrijgegeven</option>
-          <option value="In aanvraag">🟡 In aanvraag</option>
-          <option value="Wacht op LOTO/Veiligstellen">🟠 Wacht op LOTO</option>
-          <option value="Niet gestart">⚪ Niet gestart</option>
-        </select>
+          <div class="inline-flex items-center rounded-xl p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+            <button onclick="exportToExcel()" id="quickExcelExportBtn" class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition-all active:scale-95 whitespace-nowrap" title="Exporteer de huidige (gefilterde) weergave direct naar Excel (.xlsx)">
+              <i class="fa-solid fa-file-excel"></i>
+              <span id="exportBtnLabel">Excel</span>
+            </button>
+            <button onclick="exportToPDF('wallchart')" id="quickPdfExportBtn" class="inline-flex items-center gap-1.5 h-8 px-3 ml-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm transition-all active:scale-95 whitespace-nowrap" title="Genereer MS Project-stijl Gantt PDF met dezelfde actieve filters">
+              <i class="fa-solid fa-file-pdf"></i>
+              <span id="pdfExportBtnLabel">PDF</span>
+            </button>
+          </div>
+        </div>
+      </div>
 
-        <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 cursor-pointer select-none">
-          <input type="checkbox" id="onlyCriticalCheckbox" onchange="renderAll()" class="rounded text-red-600 focus:ring-red-500 bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600">
-          <span class="text-xs font-bold text-red-700 dark:text-red-400">Alleen Rode Draad</span>
-        </label>
+      <!-- Rij 2: Strak uitgelijnde Filtervelden in één uniforme grid -->
+      <div class="px-4 py-3 bg-slate-50/70 dark:bg-slate-900/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-end">
+        <!-- Zoekveld (4 kolommen) -->
+        <div class="lg:col-span-4">
+          <label for="searchInput" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1 ml-0.5">
+            Zoeken
+          </label>
+          <div class="relative">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
+            <input type="text" id="searchInput" oninput="renderAll()" placeholder="Zoek op order, act., functieplaats of taaknaam..." class="w-full h-9 pl-8 pr-8 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/90 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-xs font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400 outline-none transition-all">
+            <button type="button" id="clearSearchInlineBtn" onclick="document.getElementById('searchInput').value=''; renderAll();" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs">
+              <i class="fa-solid fa-circle-xmark"></i>
+            </button>
+          </div>
+        </div>
 
-        <button id="clearFiltersBtn" onclick="clearAllFilters()" class="hidden items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/60 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 text-xs font-bold transition-all" title="Alle actieve filters wissen">
-          <i class="fa-solid fa-filter-circle-xmark"></i>
-          <span>Wis filters</span>
-        </button>
+        <!-- SAP Order Filter (3 kolommen) -->
+        <div class="lg:col-span-3">
+          <label for="orderFilter" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1 ml-0.5">
+            SAP Order
+          </label>
+          <div class="relative">
+            <i class="fa-solid fa-hashtag absolute left-3 top-1/2 -translate-y-1/2 text-indigo-500/80 text-[11px] pointer-events-none"></i>
+            <select id="orderFilter" onchange="renderAll()" class="clean-select w-full h-9 pl-7 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/90 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-xs font-semibold text-slate-700 dark:text-slate-200 outline-none truncate transition-all cursor-pointer">
+              <option value="ALL">Alle SAP Orders</option>
+            </select>
+          </div>
+        </div>
 
-        <button onclick="exportToExcel()" id="quickExcelExportBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition-all active:scale-95" title="Exporteer de huidige (gefilterde) weergave direct naar Excel (.xlsx)">
-          <i class="fa-solid fa-file-excel"></i>
-          <span id="exportBtnLabel">Excel Export</span>
-        </button>
+        <!-- Contractor / Werkplek Filter (2 kolommen) -->
+        <div class="lg:col-span-2">
+          <label for="contractorFilter" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1 ml-0.5">
+            Contractor / Werkplek
+          </label>
+          <div class="relative">
+            <i class="fa-solid fa-helmet-safety absolute left-3 top-1/2 -translate-y-1/2 text-amber-500/80 text-[11px] pointer-events-none"></i>
+            <select id="contractorFilter" onchange="renderAll()" class="clean-select w-full h-9 pl-8 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/90 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-xs font-semibold text-slate-700 dark:text-slate-200 outline-none truncate transition-all cursor-pointer">
+              <option value="ALL">Alle Contractors</option>
+            </select>
+          </div>
+        </div>
 
-        <button onclick="exportToPDF('wallchart')" id="quickPdfExportBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm transition-all active:scale-95" title="Genereer MS Project-stijl Gantt PDF met dezelfde actieve filters">
-          <i class="fa-solid fa-file-pdf"></i>
-          <span id="pdfExportBtnLabel">PDF Export</span>
-        </button>
+        <!-- PTW Status Filter (2 kolommen) -->
+        <div class="lg:col-span-2">
+          <label for="ptwFilter" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1 ml-0.5">
+            Werkvergunning (PTW)
+          </label>
+          <div class="relative">
+            <i class="fa-solid fa-file-shield absolute left-3 top-1/2 -translate-y-1/2 text-emerald-500/80 text-[11px] pointer-events-none"></i>
+            <select id="ptwFilter" onchange="renderAll()" class="clean-select w-full h-9 pl-8 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/90 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-xs font-semibold text-slate-700 dark:text-slate-200 outline-none truncate transition-all cursor-pointer">
+              <option value="ALL">Alle statussen</option>
+              <option value="Vrijgegeven">🟢 Vrijgegeven</option>
+              <option value="In aanvraag">🟡 In aanvraag</option>
+              <option value="Wacht op LOTO/Veiligstellen">🟠 Wacht op LOTO</option>
+              <option value="Niet gestart">⚪ Niet gestart</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Alleen Rode Draad Toggle Knop (1 kolom / strakke toggle) -->
+        <div class="lg:col-span-1 flex flex-col">
+          <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1 ml-0.5 truncate">
+            Kritiek Pad
+          </span>
+          <input type="checkbox" id="onlyCriticalCheckbox" onchange="renderAll()" class="sr-only peer">
+          <label for="onlyCriticalCheckbox" id="onlyCriticalTogglePill" title="Toon alleen taken op de Rode Draad" class="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700/90 bg-white dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 hover:border-red-400 dark:hover:border-red-500/60 peer-checked:bg-red-600 peer-checked:text-white peer-checked:border-red-500 peer-checked:shadow-sm peer-checked:shadow-red-600/25 flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer select-none transition-all whitespace-nowrap">
+            <i class="fa-solid fa-fire-flame-curved text-[11px]"></i>
+            <span class="lg:hidden xl:inline">Rode Draad</span>
+          </label>
+        </div>
       </div>
     </section>
 
@@ -362,7 +435,7 @@
         </div>
         <div class="flex items-center gap-2 text-slate-500 dark:text-slate-400">
           <i class="fa-solid fa-arrows-left-right"></i>
-          <span>Tip: Vink orders links aan om ze te verwijderen of gebruik Shift+klik voor een reeks</span>
+          <span>Tip: Klik op het <i class="fa-solid fa-fire-flame-curved text-red-500 mx-0.5"></i> icoon per taak om handmatig de Rode Draad aan/uit te zetten</span>
         </div>
       </div>
 
@@ -378,15 +451,23 @@
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="bulkSetCriticalSelection(true)" class="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold shadow-sm flex items-center gap-1.5 transition-colors" title="Markeer alle geselecteerde taken handmatig als Rode Draad">
+            <i class="fa-solid fa-fire-flame-curved"></i>
+            <span>Zet op Rode Draad</span>
+          </button>
+          <button type="button" onclick="bulkSetCriticalSelection(false)" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-semibold transition-colors" title="Haal geselecteerde taken van de Rode Draad af (zet op Parallel)">
+            <span>Zet op Parallel</span>
+          </button>
+          <span class="h-4 w-px bg-rose-200 dark:bg-rose-800 hidden sm:inline-block"></span>
           <button type="button" onclick="toggleSelectAllVisible(true)" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-semibold transition-colors">
-            Selecteer alle zichtbare
+            Alles zichtbaar
           </button>
           <button type="button" onclick="clearGanttSelection()" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-semibold transition-colors">
-            Selectie wissen
+            Wis selectie
           </button>
-          <button type="button" onclick="openBulkDeleteModal()" class="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold shadow-sm shadow-rose-600/20 flex items-center gap-1.5 transition-all active:scale-95">
+          <button type="button" onclick="openBulkDeleteModal()" class="px-3.5 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-bold shadow-sm flex items-center gap-1.5 transition-all active:scale-95">
             <i class="fa-solid fa-trash-can"></i>
-            <span id="ganttBulkDeleteBtnText">Verwijder geselecteerde</span>
+            <span id="ganttBulkDeleteBtnText">Verwijder</span>
           </button>
         </div>
       </div>
@@ -660,6 +741,24 @@
             <label for="durationHours" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Doorlooptijd (uren) *</label>
             <input type="number" id="durationHours" min="1" max="1000" step="1" value="4" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-sm font-bold focus:border-indigo-500 outline-none">
           </div>
+        </div>
+
+        <!-- Rij 6: Handmatige Rode Draad keuze per taak -->
+        <div class="p-3.5 rounded-2xl bg-red-50/70 dark:bg-red-950/25 border border-red-200/80 dark:border-red-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-start gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-red-600/15 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0 mt-0.5">
+              <i class="fa-solid fa-fire-flame-curved"></i>
+            </div>
+            <div>
+              <label for="manualCriticalSelect" class="block text-xs font-extrabold text-slate-900 dark:text-white">Rode Draad (Kritiek Pad) toewijzing</label>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Kies handmatig of deze taak tot de Rode Draad behoort, of laat automatisch via CPM berekenen.</p>
+            </div>
+          </div>
+          <select id="manualCriticalSelect" class="clean-select sm:w-60 h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-red-200 dark:border-red-800/70 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none cursor-pointer shrink-0">
+            <option value="AUTO">⚡ Automatisch (CPM speling)</option>
+            <option value="TRUE">🔥 Handmatig: RODE DRAAD</option>
+            <option value="FALSE">⏸️ Handmatig: Parallel (geen Rode Draad)</option>
+          </select>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1545,24 +1644,40 @@
         if (node.chainSpan > prev) maxSpanByRoot.set(node.rootId, node.chainSpan);
       });
 
+      const anyManualPin = tasks.some(t => t.manualCritical === true || t.manualCritical === false);
+
       taskMap.forEach(node => {
         const rootNode = taskMap.get(node.rootId);
         const isIsolated = !node.predecessorId && node.successors.length === 0;
+        let autoCritical = false;
+
         if (node.slack === 0 && tasks.length > 0) {
           if (isIsolated) {
             const spansEntireProject = node.es <= projectStart && node.ef >= projectEnd;
             const equalsMaxChain = node.duration >= maxChainSpan;
-            node.isCritical = spansEntireProject || equalsMaxChain;
-            if (!node.isCritical) {
+            autoCritical = spansEntireProject || equalsMaxChain;
+            if (!autoCritical) {
               node.slack = Math.max(0, totalDurationHours - node.duration);
             }
           } else {
             const rootStartsAtProjectStart = rootNode ? rootNode.es <= projectStart : false;
             const isLongestChain = (maxSpanByRoot.get(node.rootId) || 0) >= maxChainSpan;
-            node.isCritical = rootStartsAtProjectStart || isLongestChain;
+            autoCritical = rootStartsAtProjectStart || isLongestChain;
           }
-        } else {
+        }
+
+        node.autoCritical = autoCritical;
+
+        // Pas handmatige Rode Draad keuze per taak toe indien ingesteld:
+        if (node.manualCritical === true) {
+          node.isCritical = true;
+          node.criticalSource = 'manual';
+        } else if (node.manualCritical === false) {
           node.isCritical = false;
+          node.criticalSource = 'manual_off';
+        } else {
+          node.isCritical = autoCritical;
+          node.criticalSource = 'auto';
         }
       });
 
@@ -1709,9 +1824,23 @@
         conflictBanner.classList.add('hidden');
       }
 
+      const manualTrueCount = enrichedList.filter(t => t.manualCritical === true).length;
+      const anyManualOverride = enrichedList.some(t => t.manualCritical === true || t.manualCritical === false);
+      const resetCritBtn = document.getElementById('resetManualCritBtn');
+      const subLabelEl = document.getElementById('rodeDraadSubLabel');
+      if (resetCritBtn) {
+        if (anyManualOverride) resetCritBtn.classList.remove('hidden');
+        else resetCritBtn.classList.add('hidden');
+      }
+      if (subLabelEl) {
+        subLabelEl.textContent = manualTrueCount > 0
+          ? `Actieve Rode Draad (${manualTrueCount} handmatig gemarkeerd):`
+          : 'Bepalend pad (0u speling • klik op vlam-icoon om handmatig aan te passen):';
+      }
+
       const chainContainer = document.getElementById('criticalChainFlow');
       if (criticalTasks.length === 0) {
-        chainContainer.innerHTML = `<span class="text-slate-400 italic">Voeg taken toe om de Rode Draad te berekenen.</span>`;
+        chainContainer.innerHTML = `<span class="text-slate-400 italic">Geen Rode Draad taken geselecteerd — klik op het vlam-icoon bij een taak om deze op de Rode Draad te zetten.</span>`;
       } else {
         const shown = criticalTasks.slice(0, 12);
         chainContainer.innerHTML = shown.map((t, idx) => `
@@ -1855,6 +1984,53 @@
         </defs>
         ${paths.join('')}
       `;
+    }
+
+    function toggleTaskManualCritical(event, taskId) {
+      if (event) event.stopPropagation();
+      const task = tasks.find(t => t.id === taskId);
+      if (!task) return;
+
+      const cpm = lastCpmResult || calculateCriticalPath();
+      const enriched = cpm.enrichedMap.get(taskId);
+      const currentlyCritical = enriched ? Boolean(enriched.isCritical) : Boolean(task.manualCritical);
+
+      // Wissel direct tussen Rode Draad AAN (true) en Parallel / UIT (false)
+      task.manualCritical = !currentlyCritical;
+      saveTasks();
+      renderAll();
+
+      const label = `${task.woNumber}${task.actNumber ? '#' + task.actNumber : ''}`;
+      if (task.manualCritical) {
+        showToast(`${label} handmatig op RODE DRAAD gezet`);
+      } else {
+        showToast(`${label} op Parallel gezet (uit Rode Draad)`);
+      }
+    }
+
+    function bulkSetCriticalSelection(makeCritical) {
+      if (selectedTaskIds.size === 0) return;
+      let count = 0;
+      tasks.forEach(t => {
+        if (selectedTaskIds.has(t.id)) {
+          t.manualCritical = Boolean(makeCritical);
+          count++;
+        }
+      });
+      saveTasks();
+      renderAll();
+      showToast(makeCritical
+        ? `${count} geselecteerde ${count === 1 ? 'taak' : 'taken'} op RODE DRAAD gezet`
+        : `${count} geselecteerde ${count === 1 ? 'taak' : 'taken'} op Parallel gezet`);
+    }
+
+    function resetManualCriticalToAuto() {
+      tasks.forEach(t => {
+        delete t.manualCritical;
+      });
+      saveTasks();
+      renderAll();
+      showToast('Rode Draad teruggezet naar automatische CPM-berekening');
     }
 
     function sanitizeSelection() {
@@ -2073,7 +2249,7 @@
 
       const totalDays = cpm.totalDays;
       const timelineWidth = cpm.totalAxisHours * HOUR_WIDTH_PX;
-      const leftColWidth = 362;
+      const leftColWidth = 384;
 
       let daysHeaderHTML = '';
       let shiftsHeaderHTML = '';
@@ -2154,26 +2330,34 @@
 
           return `
             <div style="height: ${ROW_HEIGHT_PX}px" class="flex border-b border-slate-200/80 dark:border-slate-800/80 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors group">
-              <div style="width: ${leftColWidth}px" class="sticky left-0 z-30 shrink-0 ${rowLeftBg} pr-3.5 pl-2.5 py-2 border-r border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
-                <!-- Selectievakje voor order / taak -->
-                <label onclick="event.stopPropagation()" title="${selectWholeOrderMode ? 'Selecteer volledige SAP-order ' + escapeHTML(task.woNumber) : 'Selecteer deze taak'}" class="flex items-center justify-center w-6 h-full cursor-pointer shrink-0">
-                  <input type="checkbox"
-                         ${isSelected ? 'checked' : ''}
-                         onclick="handleGanttRowSelect(event, '${task.id}', ${rowIdx})"
-                         class="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-rose-600 focus:ring-rose-500 bg-white dark:bg-slate-800 cursor-pointer">
-                </label>
+              <div style="width: ${leftColWidth}px" class="sticky left-0 z-30 shrink-0 ${rowLeftBg} pr-3 pl-2 py-2 border-r border-slate-200 dark:border-slate-800 flex items-center gap-2">
+                <!-- Selectievakje + 1-klik Rode Draad vlam-knop -->
+                <div onclick="event.stopPropagation()" class="flex items-center gap-1 shrink-0">
+                  <label title="${selectWholeOrderMode ? 'Selecteer volledige SAP-order ' + escapeHTML(task.woNumber) : 'Selecteer deze taak'}" class="flex items-center justify-center w-5 h-7 cursor-pointer">
+                    <input type="checkbox"
+                           ${isSelected ? 'checked' : ''}
+                           onclick="handleGanttRowSelect(event, '${task.id}', ${rowIdx})"
+                           class="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-rose-600 focus:ring-rose-500 bg-white dark:bg-slate-800 cursor-pointer">
+                  </label>
+                  <button type="button"
+                          onclick="toggleTaskManualCritical(event, '${task.id}')"
+                          title="${task.isCritical ? 'Klik om van Rode Draad af te halen (zet op Parallel)' : 'Klik om handmatig als RODE DRAAD aan te wijzen'}"
+                          class="w-6 h-6 rounded-lg flex items-center justify-center transition-all ${task.isCritical ? 'bg-red-600 text-white shadow-sm shadow-red-600/30 hover:bg-red-700' : 'bg-slate-100 dark:bg-slate-800 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50'}">
+                    <i class="fa-solid fa-fire-flame-curved text-[11px]"></i>
+                  </button>
+                </div>
 
                 <!-- Klikbare taak-info voor bewerken -->
                 <div onclick="openTaskModal('${task.id}')" class="flex-1 min-w-0 cursor-pointer flex flex-col justify-center">
                   <div class="flex items-center justify-between gap-1.5">
                     <div class="flex items-center gap-1.5 min-w-0">
-                      ${task.isCritical ? '<span class="px-1.5 py-0.2 rounded bg-red-600 text-white text-[9px] font-extrabold tracking-wider shrink-0">RODE DRAAD</span>' : ''}
+                      ${task.isCritical ? `<span title="${task.criticalSource === 'manual' ? 'Handmatig op Rode Draad gezet' : 'Automatisch berekend (CPM)'}" class="px-1.5 py-0.2 rounded bg-red-600 text-white text-[9px] font-extrabold tracking-wider shrink-0">${task.criticalSource === 'manual' ? '📌 RODE DRAAD' : 'RODE DRAAD'}</span>` : ''}
                       ${task.hasConflict ? `<span title="Start ${task.conflictHours}u vóór einde voorganger" class="px-1.5 py-0.2 rounded bg-amber-500 text-slate-950 text-[9px] font-extrabold shrink-0"><i class="fa-solid fa-triangle-exclamation mr-0.5"></i>-${task.conflictHours}u</span>` : ''}
                       <span class="font-mono font-bold text-xs text-slate-900 dark:text-white shrink-0">${escapeHTML(task.woNumber)}${task.actNumber ? '#' + escapeHTML(task.actNumber) : ''}</span>
                       <span class="font-mono text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 truncate">${escapeHTML(task.tag)}</span>
                     </div>
                     <span class="text-[10px] font-mono font-bold shrink-0 ${task.isCritical ? 'text-red-600 dark:text-red-400' : 'text-slate-400'}">
-                      ${task.isCritical ? '0u speling' : `+${task.slack}u`}
+                      ${task.slack === 0 ? '0u speling' : `+${task.slack}u`}
                     </span>
                   </div>
                   <div class="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate mt-1" title="${escapeHTML(task.name)}">
@@ -2332,10 +2516,16 @@
           return `
             <div onclick="openTaskModal('${act.id}')" class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-2.5 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-slate-100 dark:hover:bg-slate-800 border-t border-slate-200/70 dark:border-slate-800 cursor-pointer text-xs transition-colors">
               <div class="flex items-center gap-2.5 min-w-0">
+                <button type="button"
+                        onclick="toggleTaskManualCritical(event, '${act.id}')"
+                        title="${act.isCritical ? 'Klik om van Rode Draad af te halen' : 'Klik om handmatig als RODE DRAAD aan te wijzen'}"
+                        class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-all ${act.isCritical ? 'bg-red-600 text-white shadow-sm' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-400 hover:text-red-500'}">
+                  <i class="fa-solid fa-fire-flame-curved text-[11px]"></i>
+                </button>
                 <span class="font-mono font-bold text-[11px] px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 shrink-0">
                   Act. ${escapeHTML(act.actNumber || '-')}
                 </span>
-                ${act.isCritical ? '<span class="px-1.5 py-0.2 rounded bg-red-600 text-white text-[9px] font-extrabold shrink-0">RODE DRAAD</span>' : ''}
+                ${act.isCritical ? `<span class="px-1.5 py-0.2 rounded bg-red-600 text-white text-[9px] font-extrabold shrink-0">${act.criticalSource === 'manual' ? '📌 RODE DRAAD' : 'RODE DRAAD'}</span>` : ''}
                 <span class="font-semibold text-slate-800 dark:text-slate-200 truncate">${escapeHTML(act.name)}</span>
               </div>
               <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono shrink-0">
@@ -2539,10 +2729,14 @@
 
         return `
           <tr class="${rowBg} transition-colors">
-            <td class="py-3 px-3 text-center">
-              ${task.isCritical
-                ? '<span title="Onderdeel van de Rode Draad (0u speling)" class="inline-flex items-center justify-center px-2 py-0.5 rounded-md bg-red-600 text-white text-[10px] font-extrabold tracking-wider shadow-sm">RODE DRAAD</span>'
-                : '<span class="text-[10px] text-slate-400 font-mono">Parallel</span>'}
+            <td class="py-3 px-3 text-center whitespace-nowrap">
+              <button type="button"
+                      onclick="toggleTaskManualCritical(event, '${task.id}')"
+                      title="${task.isCritical ? 'Klik om op Parallel te zetten' : 'Klik om handmatig op RODE DRAAD te zetten'}"
+                      class="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-extrabold tracking-wider transition-all cursor-pointer ${task.isCritical ? 'bg-red-600 hover:bg-red-700 text-white shadow-sm shadow-red-600/25' : 'bg-slate-100 hover:bg-red-50 dark:bg-slate-800 dark:hover:bg-red-950/50 text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 border border-slate-200 dark:border-slate-700'}">
+                <i class="fa-solid fa-fire-flame-curved text-[9px]"></i>
+                <span>${task.isCritical ? (task.criticalSource === 'manual' ? 'RODE DRAAD*' : 'RODE DRAAD') : 'Parallel'}</span>
+              </button>
             </td>
 
             <td class="py-3 px-3 font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">
@@ -2590,9 +2784,9 @@
             </td>
 
             <td class="py-3 px-3 text-right whitespace-nowrap font-mono font-bold">
-              ${task.isCritical
+              ${task.slack === 0
                 ? '<span class="text-red-600 dark:text-red-400">0u</span>'
-                : `<span class="text-emerald-600 dark:text-emerald-400">+${task.slack}u</span>`}
+                : `<span class="${task.isCritical ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}">+${task.slack}u</span>`}
             </td>
 
             <td class="py-3 px-3 whitespace-nowrap">
@@ -2810,6 +3004,8 @@
         document.getElementById('execStatus').value = t.status;
         document.getElementById('progressPct').value = t.progress;
         document.getElementById('progressLabel').textContent = `${t.progress}%`;
+        document.getElementById('manualCriticalSelect').value =
+          t.manualCritical === true ? 'TRUE' : (t.manualCritical === false ? 'FALSE' : 'AUTO');
 
         const cal = getContractorCalendar(t.contractor);
         document.getElementById('modalContractorCalHint').textContent =
@@ -2826,6 +3022,7 @@
         document.getElementById('startDateInput').value = defaultStartParts.dateISO;
         document.getElementById('startHourOfDay').value = '6';
         document.getElementById('progressLabel').textContent = '0%';
+        document.getElementById('manualCriticalSelect').value = 'AUTO';
         document.getElementById('modalContractorCalHint').textContent = '';
         delBtn.classList.add('hidden');
       }
@@ -2890,6 +3087,12 @@
         duration: Math.max(1, Math.round(Number(document.getElementById('durationHours').value) || 1)),
         status: document.getElementById('execStatus').value,
         progress: Number(document.getElementById('progressPct').value),
+        manualCritical: (function() {
+          const v = document.getElementById('manualCriticalSelect').value;
+          if (v === 'TRUE') return true;
+          if (v === 'FALSE') return false;
+          return null;
+        })(),
         isSeedDemo: false
       };
 
@@ -2945,6 +3148,15 @@
       const active = isAnyFilterActive();
       const clearBtn = document.getElementById('clearFiltersBtn');
       const exportLabel = document.getElementById('exportBtnLabel');
+      const searchVal = document.getElementById('searchInput')?.value || '';
+      const inlineClearSearch = document.getElementById('clearSearchInlineBtn');
+      const summaryBadge = document.getElementById('filterActiveSummaryBadge');
+      const summaryText = document.getElementById('filterActiveSummaryText');
+
+      if (inlineClearSearch) {
+        if (searchVal.length > 0) inlineClearSearch.classList.remove('hidden');
+        else inlineClearSearch.classList.add('hidden');
+      }
 
       if (clearBtn) {
         if (active) {
@@ -2953,6 +3165,17 @@
         } else {
           clearBtn.classList.add('hidden');
           clearBtn.classList.remove('inline-flex');
+        }
+      }
+
+      if (summaryBadge && summaryText) {
+        if (active) {
+          summaryBadge.classList.remove('hidden');
+          summaryBadge.classList.add('inline-flex');
+          summaryText.textContent = `${filtered.length} van ${tasks.length} taken zichtbaar`;
+        } else {
+          summaryBadge.classList.add('hidden');
+          summaryBadge.classList.remove('inline-flex');
         }
       }
 
@@ -3808,6 +4031,7 @@
 
         return {
           'Rode Draad': t.isCritical ? 'JA' : 'NEE',
+          'Rode Draad Toewijzing': t.criticalSource === 'manual' ? 'Handmatig (AAN)' : (t.criticalSource === 'manual_off' ? 'Handmatig (UIT)' : 'Automatisch (CPM)'),
           'SAP Order': t.woNumber,
           'Activiteit': t.actNumber || '',
           'Hoofdomschrijving Order': t.orderDescription || '',
