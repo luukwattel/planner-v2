@@ -752,18 +752,34 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
           <div>
             <label for="contractor" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Contractor / Werkplek</label>
             <input type="text" id="contractor" list="contractorList" required placeholder="Kies of typ contractor/werkplek..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:border-indigo-500 outline-none">
             <datalist id="contractorList"></datalist>
             <p id="modalContractorCalHint" class="text-[10px] font-mono text-amber-600 dark:text-amber-400 mt-1"></p>
           </div>
-          <div>
-            <label for="predecessorId" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Afhankelijk van (Voorganger taak)</label>
-            <select id="predecessorId" onchange="onPredecessorSelectChange()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:border-indigo-500 outline-none">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label for="predecessorId" class="block text-xs font-bold text-slate-700 dark:text-slate-300">Afhankelijk van (Voorganger taak)</label>
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 cursor-pointer select-none">
+                <input type="checkbox" id="multiPredecessorCheckbox" onchange="toggleMultiPredecessorMode(this.checked)" class="rounded text-indigo-600 focus:ring-indigo-500">
+                <span>Van meerdere afhankelijk</span>
+              </label>
+            </div>
+            <select id="predecessorId" onchange="onPredecessorSelectChange()" class="clean-select w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:border-indigo-500 outline-none">
               <option value="">-- Geen voorganger (Startpunt) --</option>
             </select>
+
+            <!-- Extra dropdown + overzicht van gekoppelde voorgangers bij "Van meerdere afhankelijk" -->
+            <div id="multiPredecessorContainer" class="hidden space-y-2 pt-1">
+              <div class="flex items-center gap-1.5">
+                <select id="extraPredecessorSelect" onchange="addExtraPredecessorFromDropdown()" class="clean-select flex-1 px-3 py-2 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/70 text-xs font-medium text-slate-800 dark:text-slate-100 focus:border-indigo-500 outline-none">
+                  <option value="">+ Kies extra voorganger taak om toe te voegen...</option>
+                </select>
+              </div>
+              <div id="selectedPredecessorsChips" class="flex flex-wrap gap-1.5"></div>
+            </div>
           </div>
         </div>
 
@@ -1812,6 +1828,43 @@
       showToast(`${sortedOrderGroups.size} SAP-orders met ${importedTasks.length} subtaken geïmporteerd`);
     }
 
+    function getTaskPredecessorIds(task) {
+      if (!task) return [];
+      const seen = new Set();
+      const result = [];
+      if (Array.isArray(task.predecessorIds)) {
+        task.predecessorIds.forEach(pid => {
+          const clean = String(pid || '').trim();
+          if (clean && !seen.has(clean)) {
+            seen.add(clean);
+            result.push(clean);
+          }
+        });
+      }
+      if (task.predecessorId) {
+        const cleanPrimary = String(task.predecessorId).trim();
+        if (cleanPrimary && !seen.has(cleanPrimary)) {
+          seen.add(cleanPrimary);
+          result.unshift(cleanPrimary);
+        }
+      }
+      return result;
+    }
+
+    function setTaskPredecessorIds(task, idsList) {
+      const unique = [];
+      const seen = new Set();
+      (idsList || []).forEach(pid => {
+        const clean = String(pid || '').trim();
+        if (clean && clean !== task.id && !seen.has(clean)) {
+          seen.add(clean);
+          unique.push(clean);
+        }
+      });
+      task.predecessorIds = unique;
+      task.predecessorId = unique.length > 0 ? unique[0] : '';
+    }
+
     function getDescendants(rootId) {
       const descendants = new Set();
       if (!rootId) return descendants;
@@ -1819,7 +1872,8 @@
       while (queue.length > 0) {
         const current = queue.shift();
         tasks.forEach(t => {
-          if (t.predecessorId === current && !descendants.has(t.id)) {
+          const preds = getTaskPredecessorIds(t);
+          if (preds.includes(current) && !descendants.has(t.id)) {
             descendants.add(t.id);
             queue.push(t.id);
           }
@@ -1832,14 +1886,19 @@
       if (!candidatePredId) return false;
       if (taskId && taskId === candidatePredId) return true;
       if (!taskId) return false;
-      const taskIds = new Set(tasks.map(t => t.id));
-      let cursor = candidatePredId;
-      const seen = new Set([taskId]);
-      while (cursor && taskIds.has(cursor)) {
-        if (seen.has(cursor)) return true;
-        seen.add(cursor);
-        const node = tasks.find(t => t.id === cursor);
-        cursor = node ? node.predecessorId : '';
+      const taskById = new Map(tasks.map(t => [t.id, t]));
+      const visited = new Set([taskId]);
+      const queue = [candidatePredId];
+      while (queue.length > 0) {
+        const currId = queue.shift();
+        if (visited.has(currId)) return true;
+        visited.add(currId);
+        const node = taskById.get(currId);
+        if (node) {
+          getTaskPredecessorIds(node).forEach(pid => {
+            if (taskById.has(pid)) queue.push(pid);
+          });
+        }
       }
       return false;
     }
@@ -1852,35 +1911,43 @@
         t.startHour = Math.max(0, Math.round(Number(t.startHour) || 0));
         t.duration = Math.max(1, Math.round(Number(t.duration) || 1));
         t.progress = Math.min(100, Math.max(0, Math.round(Number(t.progress) || 0)));
-        if (t.predecessorId && (!validIds.has(t.predecessorId) || t.predecessorId === t.id)) {
-          t.predecessorId = '';
-          repaired = true;
+
+        const rawPreds = getTaskPredecessorIds(t);
+        const filteredPreds = rawPreds.filter(pid => validIds.has(pid) && pid !== t.id);
+        if (filteredPreds.length !== rawPreds.length || !Array.isArray(t.predecessorIds)) {
+          setTaskPredecessorIds(t, filteredPreds);
+          if (filteredPreds.length !== rawPreds.length) repaired = true;
         }
       });
 
-      const permVisited = new Set();
-      tasks.forEach(startNode => {
-        if (permVisited.has(startNode.id)) return;
-        const chainSet = new Set();
-        let curr = startNode;
-        while (curr && curr.predecessorId) {
-          if (permVisited.has(curr.id)) break;
-          chainSet.add(curr.id);
-          const next = tasks.find(x => x.id === curr.predecessorId);
-          if (!next) {
-            curr.predecessorId = '';
+      // Break any multi-parent cycles via DFS
+      const visitState = new Map(); // 0=unvisited, 1=visiting, 2=visited
+      function dfsCycleCheck(node) {
+        visitState.set(node.id, 1);
+        const preds = getTaskPredecessorIds(node);
+        const safePreds = [];
+        for (const pid of preds) {
+          const predNode = tasks.find(x => x.id === pid);
+          if (!predNode) {
             repaired = true;
-            break;
+            continue;
           }
-          if (chainSet.has(next.id)) {
-            curr.predecessorId = '';
+          const st = visitState.get(pid) || 0;
+          if (st === 1) {
             repaired = true;
-            break;
+            continue;
           }
-          curr = next;
+          if (st === 0) dfsCycleCheck(predNode);
+          safePreds.push(pid);
         }
-        chainSet.forEach(id => permVisited.add(id));
-        permVisited.add(startNode.id);
+        if (safePreds.length !== preds.length) {
+          setTaskPredecessorIds(node, safePreds);
+        }
+        visitState.set(node.id, 2);
+      }
+
+      tasks.forEach(t => {
+        if ((visitState.get(t.id) || 0) === 0) dfsCycleCheck(t);
       });
 
       if (repaired) saveTasks();
@@ -1912,9 +1979,11 @@
       });
 
       taskMap.forEach(node => {
-        if (node.predecessorId && taskMap.has(node.predecessorId)) {
-          taskMap.get(node.predecessorId).successors.push(node.id);
-        }
+        const predIds = getTaskPredecessorIds(node).filter(pid => taskMap.has(pid));
+        node.resolvedPredecessorIds = predIds;
+        predIds.forEach(pid => {
+          taskMap.get(pid).successors.push(node.id);
+        });
       });
 
       const visitedForward = new Set();
@@ -1927,15 +1996,30 @@
         visitingForward.add(id);
 
         let minAllowedStart = node.startHour;
-        if (node.predecessorId && taskMap.has(node.predecessorId)) {
-          const pred = computeForward(node.predecessorId);
-          if (node.startHour < pred.ef) {
+        const predIds = node.resolvedPredecessorIds || [];
+        if (predIds.length > 0) {
+          let maxPredEf = -Infinity;
+          let longestChainSpan = 0;
+          let governingRootId = node.id;
+
+          predIds.forEach(pid => {
+            const pred = computeForward(pid);
+            if (pred.ef > maxPredEf) {
+              maxPredEf = pred.ef;
+            }
+            if (pred.chainSpan > longestChainSpan) {
+              longestChainSpan = pred.chainSpan;
+              governingRootId = pred.rootId;
+            }
+          });
+
+          if (node.startHour < maxPredEf) {
             node.hasConflict = true;
-            node.conflictHours = Math.round((pred.ef - node.startHour) * 10) / 10;
+            node.conflictHours = Math.round((maxPredEf - node.startHour) * 10) / 10;
           }
-          minAllowedStart = Math.max(node.startHour, pred.ef);
-          node.chainSpan = pred.chainSpan + node.duration;
-          node.rootId = pred.rootId;
+          minAllowedStart = Math.max(node.startHour, maxPredEf);
+          node.chainSpan = longestChainSpan + node.duration;
+          node.rootId = governingRootId;
         } else {
           node.chainSpan = node.duration;
           node.rootId = node.id;
@@ -2003,7 +2087,7 @@
 
       taskMap.forEach(node => {
         const rootNode = taskMap.get(node.rootId);
-        const isIsolated = !node.predecessorId && node.successors.length === 0;
+        const isIsolated = (node.resolvedPredecessorIds || []).length === 0 && node.successors.length === 0;
         let autoCritical = false;
 
         if (node.slack === 0 && tasks.length > 0) {
@@ -2271,58 +2355,62 @@
       const paths = [];
 
       filteredTasks.forEach((task, targetIdx) => {
-        if (!task.predecessorId || !rowIndexMap.has(task.predecessorId)) return;
-        const sourceIdx = rowIndexMap.get(task.predecessorId);
-        const pred = filteredTasks[sourceIdx];
+        const predIds = getTaskPredecessorIds(task).filter(pid => rowIndexMap.has(pid));
+        if (predIds.length === 0) return;
 
-        const predStart = (overrideHoursMap && overrideHoursMap.has(pred.id))
-          ? overrideHoursMap.get(pred.id)
-          : pred.startHour;
-        const taskStart = (overrideHoursMap && overrideHoursMap.has(task.id))
-          ? overrideHoursMap.get(task.id)
-          : task.startHour;
+        predIds.forEach(pid => {
+          const sourceIdx = rowIndexMap.get(pid);
+          const pred = filteredTasks[sourceIdx];
 
-        const predWidth = Math.max(pred.duration * HOUR_WIDTH_PX, 36);
-        const startX = predStart * HOUR_WIDTH_PX + predWidth;
-        const startY = sourceIdx * ROW_HEIGHT_PX + (ROW_HEIGHT_PX / 2);
+          const predStart = (overrideHoursMap && overrideHoursMap.has(pred.id))
+            ? overrideHoursMap.get(pred.id)
+            : pred.startHour;
+          const taskStart = (overrideHoursMap && overrideHoursMap.has(task.id))
+            ? overrideHoursMap.get(task.id)
+            : task.startHour;
 
-        const endX = taskStart * HOUR_WIDTH_PX;
-        const endY = targetIdx * ROW_HEIGHT_PX + (ROW_HEIGHT_PX / 2);
+          const predWidth = Math.max(pred.duration * HOUR_WIDTH_PX, 36);
+          const startX = predStart * HOUR_WIDTH_PX + predWidth;
+          const startY = sourceIdx * ROW_HEIGHT_PX + (ROW_HEIGHT_PX / 2);
 
-        const isConflict = taskStart < (predStart + pred.duration);
-        const isCritLink = rodeDraadActive && pred.isCritical && task.isCritical;
+          const endX = taskStart * HOUR_WIDTH_PX;
+          const endY = targetIdx * ROW_HEIGHT_PX + (ROW_HEIGHT_PX / 2);
 
-        let stroke = '#6366f1';
-        let strokeWidth = '1.75';
-        let dash = '';
-        let marker = 'url(#arrow-normal)';
-        let opacity = rodeDraadActive && !isCritLink && !isConflict ? '0.45' : '0.9';
+          const isConflict = taskStart < (predStart + pred.duration);
+          const isCritLink = rodeDraadActive && pred.isCritical && task.isCritical;
 
-        if (isConflict) {
-          stroke = '#f59e0b';
-          strokeWidth = '2.2';
-          dash = 'stroke-dasharray="5,4"';
-          marker = 'url(#arrow-conflict)';
-          opacity = '1';
-        } else if (isCritLink) {
-          stroke = '#ef4444';
-          strokeWidth = '2.4';
-          marker = 'url(#arrow-crit)';
-          opacity = '0.95';
-        }
+          let stroke = '#6366f1';
+          let strokeWidth = '1.75';
+          let dash = '';
+          let marker = 'url(#arrow-normal)';
+          let opacity = rodeDraadActive && !isCritLink && !isConflict ? '0.45' : '0.9';
 
-        let d = '';
-        if (endX >= startX + 14) {
-          const midX = startX + Math.min(24, (endX - startX) / 2);
-          d = `M ${startX} ${startY} L ${midX} ${startY} L ${midX} ${endY} L ${endX - 4} ${endY}`;
-        } else {
-          const detourY = startY < endY ? startY + (ROW_HEIGHT_PX / 2) - 4 : startY - (ROW_HEIGHT_PX / 2) + 4;
-          const rightStub = startX + 12;
-          const leftStub = Math.max(4, endX - 14);
-          d = `M ${startX} ${startY} L ${rightStub} ${startY} L ${rightStub} ${detourY} L ${leftStub} ${detourY} L ${leftStub} ${endY} L ${endX - 4} ${endY}`;
-        }
+          if (isConflict) {
+            stroke = '#f59e0b';
+            strokeWidth = '2.2';
+            dash = 'stroke-dasharray="5,4"';
+            marker = 'url(#arrow-conflict)';
+            opacity = '1';
+          } else if (isCritLink) {
+            stroke = '#ef4444';
+            strokeWidth = '2.4';
+            marker = 'url(#arrow-crit)';
+            opacity = '0.95';
+          }
 
-        paths.push(`<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${strokeWidth}" ${dash} opacity="${opacity}" stroke-linejoin="round" marker-end="${marker}" />`);
+          let d = '';
+          if (endX >= startX + 14) {
+            const midX = startX + Math.min(24, (endX - startX) / 2);
+            d = `M ${startX} ${startY} L ${midX} ${startY} L ${midX} ${endY} L ${endX - 4} ${endY}`;
+          } else {
+            const detourY = startY < endY ? startY + (ROW_HEIGHT_PX / 2) - 4 : startY - (ROW_HEIGHT_PX / 2) + 4;
+            const rightStub = startX + 12;
+            const leftStub = Math.max(4, endX - 14);
+            d = `M ${startX} ${startY} L ${rightStub} ${startY} L ${rightStub} ${detourY} L ${leftStub} ${detourY} L ${leftStub} ${endY} L ${endX - 4} ${endY}`;
+          }
+
+          paths.push(`<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${strokeWidth}" ${dash} opacity="${opacity}" stroke-linejoin="round" marker-end="${marker}" />`);
+        });
       });
 
       return `
@@ -2571,18 +2659,29 @@
 
       const oldTaskById = new Map(tasks.map(t => [t.id, t]));
 
-      // Herstel voorganger-verwijzingen van overblijvende taken netjes langs verwijderde schakels
+      // Herstel voorganger-verwijzingen (enkelvoudig én meervoudig) van overblijvende taken langs verwijderde schakels
       tasks.forEach(t => {
-        if (!idsToDelete.has(t.id) && t.predecessorId && idsToDelete.has(t.predecessorId)) {
-          let cursor = t.predecessorId;
-          const seen = new Set();
-          while (cursor && idsToDelete.has(cursor) && !seen.has(cursor)) {
-            seen.add(cursor);
-            const removedNode = oldTaskById.get(cursor);
-            cursor = removedNode ? removedNode.predecessorId : '';
+        if (idsToDelete.has(t.id)) return;
+        const origPreds = getTaskPredecessorIds(t);
+        if (!origPreds.some(pid => idsToDelete.has(pid))) return;
+
+        const healed = [];
+        const visited = new Set();
+        const queue = [...origPreds];
+        while (queue.length > 0) {
+          const pid = queue.shift();
+          if (!pid || visited.has(pid)) continue;
+          visited.add(pid);
+          if (idsToDelete.has(pid)) {
+            const removedNode = oldTaskById.get(pid);
+            if (removedNode) {
+              getTaskPredecessorIds(removedNode).forEach(upId => queue.push(upId));
+            }
+          } else {
+            healed.push(pid);
           }
-          t.predecessorId = (cursor && !idsToDelete.has(cursor)) ? cursor : '';
         }
+        setTaskPredecessorIds(t, healed);
       });
 
       const deletedTaskCount = idsToDelete.size;
@@ -2717,6 +2816,7 @@
                       ${task.hasConflict ? `<span title="Start ${task.conflictHours}u vóór einde voorganger" class="px-1.5 py-0.2 rounded bg-amber-500 text-slate-950 text-[9px] font-extrabold shrink-0"><i class="fa-solid fa-triangle-exclamation mr-0.5"></i>-${task.conflictHours}u</span>` : ''}
                       <span class="font-mono font-bold text-xs text-slate-900 dark:text-white shrink-0">${escapeHTML(task.woNumber)}${task.actNumber ? '#' + escapeHTML(task.actNumber) : ''}</span>
                       <span class="font-mono text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 truncate">${escapeHTML(task.tag)}</span>
+                      ${(task.resolvedPredecessorIds || []).length > 1 ? `<span title="Afhankelijk van ${task.resolvedPredecessorIds.length} voorgangers" class="font-mono text-[9px] font-bold px-1.5 py-0.2 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/30 shrink-0"><i class="fa-solid fa-code-merge mr-0.5"></i>${task.resolvedPredecessorIds.length}</span>` : ''}
                     </div>
                     <span class="text-[10px] font-mono font-bold shrink-0 ${task.isCritical ? 'text-red-600 dark:text-red-400' : 'text-slate-400'}">
                       ${task.slack === 0 ? '0u speling' : `+${task.slack}u`}
@@ -3284,14 +3384,18 @@
         changed = false;
         guard++;
         tasks.forEach(t => {
-          if (t.predecessorId) {
-            const pred = tasks.find(p => p.id === t.predecessorId);
-            if (pred) {
-              const expectedStart = pred.startHour + pred.duration;
-              if (t.startHour !== expectedStart) {
-                t.startHour = expectedStart;
-                changed = true;
+          const predIds = getTaskPredecessorIds(t);
+          if (predIds.length > 0) {
+            let maxEnd = -Infinity;
+            predIds.forEach(pid => {
+              const pred = tasks.find(p => p.id === pid);
+              if (pred) {
+                maxEnd = Math.max(maxEnd, pred.startHour + pred.duration);
               }
+            });
+            if (maxEnd !== -Infinity && t.startHour !== maxEnd) {
+              t.startHour = maxEnd;
+              changed = true;
             }
           }
         });
@@ -3325,18 +3429,139 @@
         : 'Geen keten-overlaps gevonden');
     }
 
-    function onPredecessorSelectChange() {
+    let modalExtraPredecessorIds = [];
+    let modalForbiddenPredIds = new Set();
+
+    function getActiveModalPredecessorIds() {
+      const primaryId = document.getElementById('predecessorId').value;
+      const multiEnabled = Boolean(document.getElementById('multiPredecessorCheckbox')?.checked);
+      const list = [];
+      const seen = new Set();
+      if (primaryId && !seen.has(primaryId)) {
+        seen.add(primaryId);
+        list.push(primaryId);
+      }
+      if (multiEnabled) {
+        modalExtraPredecessorIds.forEach(pid => {
+          if (pid && !seen.has(pid)) {
+            seen.add(pid);
+            list.push(pid);
+          }
+        });
+      }
+      return list;
+    }
+
+    function syncStartTimeWithModalPredecessors() {
       const taskId = document.getElementById('taskId').value;
-      const predId = document.getElementById('predecessorId').value;
-      if (!predId || taskId) return;
+      if (taskId) return; // Alleen automatisch voorstellen bij nieuwe taak
+      const activePreds = getActiveModalPredecessorIds();
+      if (activePreds.length === 0) return;
 
       const cpm = lastCpmResult || calculateCriticalPath();
-      const pred = cpm.enrichedMap.get(predId);
-      if (!pred) return;
+      let maxEf = -Infinity;
+      activePreds.forEach(pid => {
+        const pred = cpm.enrichedMap.get(pid);
+        if (pred && pred.ef > maxEf) maxEf = pred.ef;
+      });
+      if (maxEf !== -Infinity) {
+        const parts = hourToDateParts(maxEf);
+        document.getElementById('startDateInput').value = parts.dateISO;
+        document.getElementById('startHourOfDay').value = parts.hourOfDay;
+      }
+    }
 
-      const parts = hourToDateParts(pred.ef);
-      document.getElementById('startDateInput').value = parts.dateISO;
-      document.getElementById('startHourOfDay').value = parts.hourOfDay;
+    function renderMultiPredecessorUI() {
+      const multiEnabled = Boolean(document.getElementById('multiPredecessorCheckbox')?.checked);
+      const container = document.getElementById('multiPredecessorContainer');
+      const extraSelect = document.getElementById('extraPredecessorSelect');
+      const chipsWrap = document.getElementById('selectedPredecessorsChips');
+
+      if (!container || !extraSelect || !chipsWrap) return;
+
+      if (!multiEnabled) {
+        container.classList.add('hidden');
+        return;
+      }
+
+      container.classList.remove('hidden');
+      const activeIds = new Set(getActiveModalPredecessorIds());
+
+      // Vul de extra dropdown met alle overige beschikbare taken die nog niet gekozen zijn
+      const availableForExtra = tasks.filter(t => !modalForbiddenPredIds.has(t.id) && !activeIds.has(t.id));
+      extraSelect.innerHTML = `<option value="">+ Kies extra voorganger taak (${availableForExtra.length} beschikbaar)...</option>` +
+        availableForExtra
+          .map(t => `<option value="${t.id}">${escapeHTML(t.woNumber)}${t.actNumber ? '#' + escapeHTML(t.actNumber) : ''} — ${escapeHTML(t.name.substring(0, 36))} (${t.duration}u)</option>`)
+          .join('');
+
+      // Render gekoppelde voorgangers als overzichtelijke badges/chips
+      const allSelectedIds = getActiveModalPredecessorIds();
+      if (allSelectedIds.length === 0) {
+        chipsWrap.innerHTML = `<span class="text-[11px] text-slate-400 italic">Nog geen voorgangers geselecteerd.</span>`;
+      } else {
+        chipsWrap.innerHTML = allSelectedIds.map((pid, idx) => {
+          const predTask = tasks.find(x => x.id === pid);
+          if (!predTask) return '';
+          const code = `${predTask.woNumber}${predTask.actNumber ? '#' + predTask.actNumber : ''}`;
+          return `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-100 dark:bg-indigo-950/80 text-indigo-800 dark:text-indigo-200 border border-indigo-300 dark:border-indigo-700 text-[11px] font-mono font-bold">
+              <span>${idx === 0 ? '1.' : (idx + 1) + '.'} ${escapeHTML(code)}</span>
+              <span class="font-sans font-normal max-w-[130px] truncate">${escapeHTML(predTask.name)}</span>
+              <button type="button" onclick="removePredecessorFromModal('${pid}')" title="Verwijder deze afhankelijkheid" class="ml-0.5 text-indigo-500 hover:text-rose-600 transition-colors">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </span>
+          `;
+        }).join('');
+      }
+    }
+
+    function toggleMultiPredecessorMode(enabled) {
+      if (!enabled) {
+        modalExtraPredecessorIds = [];
+      }
+      renderMultiPredecessorUI();
+      syncStartTimeWithModalPredecessors();
+    }
+
+    function addExtraPredecessorFromDropdown() {
+      const extraSelect = document.getElementById('extraPredecessorSelect');
+      const chosenId = extraSelect.value;
+      if (!chosenId) return;
+
+      const primarySelect = document.getElementById('predecessorId');
+      if (!primarySelect.value) {
+        primarySelect.value = chosenId;
+      } else if (primarySelect.value !== chosenId && !modalExtraPredecessorIds.includes(chosenId)) {
+        modalExtraPredecessorIds.push(chosenId);
+      }
+      extraSelect.value = '';
+      renderMultiPredecessorUI();
+      syncStartTimeWithModalPredecessors();
+    }
+
+    function removePredecessorFromModal(pidToRemove) {
+      const primarySelect = document.getElementById('predecessorId');
+      if (primarySelect.value === pidToRemove) {
+        if (modalExtraPredecessorIds.length > 0) {
+          primarySelect.value = modalExtraPredecessorIds.shift();
+        } else {
+          primarySelect.value = '';
+        }
+      } else {
+        modalExtraPredecessorIds = modalExtraPredecessorIds.filter(id => id !== pidToRemove);
+      }
+      renderMultiPredecessorUI();
+      syncStartTimeWithModalPredecessors();
+    }
+
+    function onPredecessorSelectChange() {
+      const primaryVal = document.getElementById('predecessorId').value;
+      if (primaryVal) {
+        modalExtraPredecessorIds = modalExtraPredecessorIds.filter(id => id !== primaryVal);
+      }
+      renderMultiPredecessorUI();
+      syncStartTimeWithModalPredecessors();
     }
 
     function openTaskModal(id = null) {
@@ -3348,12 +3573,15 @@
       const form = document.getElementById('taskForm');
       const delBtn = document.getElementById('deleteTaskBtn');
       const predSelect = document.getElementById('predecessorId');
+      const multiCb = document.getElementById('multiPredecessorCheckbox');
 
       form.reset();
       populateModalTimeSelectors();
+      modalExtraPredecessorIds = [];
 
       const forbiddenIds = id ? getDescendants(id) : new Set();
       if (id) forbiddenIds.add(id);
+      modalForbiddenPredIds = forbiddenIds;
 
       predSelect.innerHTML = `<option value="">-- Geen voorganger (Startpunt) --</option>` +
         tasks
@@ -3375,7 +3603,14 @@
         document.getElementById('ptwNumber').value = t.ptwNumber;
         document.getElementById('ptwStatus').value = t.ptwStatus;
         document.getElementById('contractor').value = t.contractor;
-        document.getElementById('predecessorId').value = (!forbiddenIds.has(t.predecessorId) ? t.predecessorId : '') || '';
+
+        const validPreds = getTaskPredecessorIds(t).filter(pid => !forbiddenIds.has(pid));
+        document.getElementById('predecessorId').value = validPreds[0] || '';
+        modalExtraPredecessorIds = validPreds.slice(1);
+        if (multiCb) {
+          multiCb.checked = modalExtraPredecessorIds.length > 0;
+        }
+        renderMultiPredecessorUI();
 
         const parts = hourToDateParts(t.startHour);
         document.getElementById('startDateInput').value = parts.dateISO;
@@ -3405,6 +3640,8 @@
         document.getElementById('progressLabel').textContent = '0%';
         document.getElementById('manualCriticalSelect').value = 'AUTO';
         document.getElementById('modalContractorCalHint').textContent = '';
+        if (multiCb) multiCb.checked = false;
+        renderMultiPredecessorUI();
         delBtn.classList.add('hidden');
       }
 
@@ -3434,11 +3671,13 @@
         return;
       }
       const id = document.getElementById('taskId').value;
-      const candidatePredId = document.getElementById('predecessorId').value;
+      const candidatePredIds = getActiveModalPredecessorIds();
 
-      if (wouldCreateCycle(id, candidatePredId)) {
-        showToast('Circulaire afhankelijkheid geblokkeerd: kies een andere voorganger', true);
-        return;
+      for (const candId of candidatePredIds) {
+        if (wouldCreateCycle(id, candId)) {
+          showToast('Circulaire afhankelijkheid geblokkeerd: kies een andere voorganger', true);
+          return;
+        }
       }
 
       const dateVal = document.getElementById('startDateInput').value;
@@ -3467,7 +3706,8 @@
         name: document.getElementById('taskName').value.trim(),
         tag: document.getElementById('equipmentTag').value.trim(),
         contractor: contractorName,
-        predecessorId: candidatePredId,
+        predecessorId: candidatePredIds[0] || '',
+        predecessorIds: candidatePredIds,
         startHour,
         duration: Math.max(1, Math.round(Number(document.getElementById('durationHours').value) || 1)),
         status: document.getElementById('execStatus').value,
@@ -3501,7 +3741,8 @@
       const id = document.getElementById('taskId').value;
       if (!id) return;
       tasks.forEach(t => {
-        if (t.predecessorId === id) t.predecessorId = '';
+        const remaining = getTaskPredecessorIds(t).filter(pid => pid !== id);
+        setTaskPredecessorIds(t, remaining);
       });
       tasks = tasks.filter(t => t.id !== id);
       saveTasks();
@@ -3774,6 +4015,7 @@
             effStartHour: t.es,
             effEndHour: t.ef,
             contractor: t.contractor || '',
+            predTaskIds: getTaskPredecessorIds(t),
             predTaskId: t.predecessorId || '',
             predDisplay: '',
             isCritical: Boolean(t.isCritical),
@@ -3784,15 +4026,19 @@
         });
       });
 
-      // Vul 'Voorafgaande taken' kolom met het PDF rij-ID (zoals MS Project) of WO#Act als voorganger buiten filter valt
+      // Vul 'Voorafgaande taken' kolom met alle PDF rij-ID's (zoals MS Project: bijv. "4; 7")
       rows.forEach(r => {
-        if (r.rowType === 'task' && r.predTaskId) {
-          if (taskIdToPdfId.has(r.predTaskId)) {
-            r.predDisplay = String(taskIdToPdfId.get(r.predTaskId));
-          } else if (cpm.enrichedMap.has(r.predTaskId)) {
-            const p = cpm.enrichedMap.get(r.predTaskId);
-            r.predDisplay = `${p.woNumber}${p.actNumber ? '#' + p.actNumber : ''}`;
-          }
+        if (r.rowType === 'task' && Array.isArray(r.predTaskIds) && r.predTaskIds.length > 0) {
+          const labels = r.predTaskIds.map(pid => {
+            if (taskIdToPdfId.has(pid)) {
+              return String(taskIdToPdfId.get(pid));
+            } else if (cpm.enrichedMap.has(pid)) {
+              const p = cpm.enrichedMap.get(pid);
+              return `${p.woNumber}${p.actNumber ? '#' + p.actNumber : ''}`;
+            }
+            return '';
+          }).filter(Boolean);
+          r.predDisplay = labels.join('; ');
         }
       });
 
@@ -4215,14 +4461,16 @@
           }
         });
 
-        // 5. KETENPIJLEN (VOORGANGER -> OPVOLGER) OP DEZE PAGINA
+        // 5. KETENPIJLEN (ALLE VOORGANGERS -> OPVOLGER) OP DEZE PAGINA
         if (showLinks && pageTaskBarCoords.size > 1) {
           pageRows.forEach(row => {
-            if (row.rowType !== 'task' || !row.predTaskId) return;
-            if (!pageTaskBarCoords.has(row.predTaskId) || !pageTaskBarCoords.has(row.taskRef.id)) return;
+            if (row.rowType !== 'task' || !Array.isArray(row.predTaskIds) || row.predTaskIds.length === 0) return;
+            if (!pageTaskBarCoords.has(row.taskRef.id)) return;
 
-            const src = pageTaskBarCoords.get(row.predTaskId);
-            const dst = pageTaskBarCoords.get(row.taskRef.id);
+            row.predTaskIds.forEach(pid => {
+              if (!pageTaskBarCoords.has(pid)) return;
+              const src = pageTaskBarCoords.get(pid);
+              const dst = pageTaskBarCoords.get(row.taskRef.id);
             const isCritLink = rodeDraadActive && src.isCritical && dst.isCritical;
 
             if (row.hasConflict) {
@@ -4260,12 +4508,13 @@
               doc.line(stubL, ey, ex, ey);
             }
 
-            // Pijlpunt bij aankomst
-            const aw = 2.8;
-            const ah = 1.8;
-            if (ex - aw >= ganttLeft) {
-              doc.triangle(ex, ey, ex - aw, ey - ah, ex - aw, ey + ah, 'F');
-            }
+              // Pijlpunt bij aankomst
+              const aw = 2.8;
+              const ah = 1.8;
+              if (ex - aw >= ganttLeft) {
+                doc.triangle(ex, ey, ex - aw, ey - ah, ex - aw, ey + ah, 'F');
+              }
+            });
           });
         }
 
@@ -4411,9 +4660,13 @@
       const taskRows = filtered.map(t => {
         const sFmt = formatShutdownTime(t.startHour);
         const eFmt = formatShutdownTime(t.ef);
-        const predWo = t.predecessorId && cpm.enrichedMap.has(t.predecessorId)
-          ? `${cpm.enrichedMap.get(t.predecessorId).woNumber}${cpm.enrichedMap.get(t.predecessorId).actNumber ? '#' + cpm.enrichedMap.get(t.predecessorId).actNumber : ''}`
-          : '';
+        const predWo = getTaskPredecessorIds(t)
+          .filter(pid => cpm.enrichedMap.has(pid))
+          .map(pid => {
+            const p = cpm.enrichedMap.get(pid);
+            return `${p.woNumber}${p.actNumber ? '#' + p.actNumber : ''}`;
+          })
+          .join('; ');
 
         return {
           'Rode Draad': t.isCritical ? 'JA' : 'NEE',
