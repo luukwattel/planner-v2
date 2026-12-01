@@ -551,7 +551,7 @@
             Datum (Actief op dag)
           </label>
           <div class="relative flex items-center">
-            <input type="date" id="dateFilterInput" onchange="renderAll()" title="Filter op taken die op deze datum starten, lopen of eindigen" class="w-full h-9 px-2.5 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/90 focus:border-[#95D600] text-xs font-mono font-semibold text-slate-800 dark:text-slate-100 outline-none transition-all">
+            <input type="date" id="dateFilterInput" oninput="renderAll()" onchange="renderAll()" title="Filter op taken die op deze datum starten, lopen of eindigen" class="w-full h-9 px-2.5 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/90 focus:border-[#95D600] text-xs font-mono font-semibold text-slate-800 dark:text-slate-100 outline-none transition-all">
             <button type="button" id="clearDateFilterInlineBtn" onclick="document.getElementById('dateFilterInput').value=''; renderAll();" title="Datumfilter wissen" class="hidden ml-1 p-1.5 rounded-lg text-slate-400 hover:text-rose-500 text-xs shrink-0">
               <i class="fa-solid fa-xmark"></i>
             </button>
@@ -2803,8 +2803,10 @@
             sFmt.dateISO.includes(q) ||
             sFmt.dateNL.toLowerCase().includes(q) ||
             eFmt.dateISO.includes(q);
+          const taskWindowStart = Math.min(t.startHour, t.es);
+          const taskWindowEnd = Math.max(t.ef, t.startHour + t.duration, taskWindowStart + 1);
           const matchDate = filterDayStartHour === null ||
-            (t.startHour < filterDayEndHour && Math.max(t.ef, t.startHour + 1) > filterDayStartHour);
+            (taskWindowStart < filterDayEndHour && taskWindowEnd > filterDayStartHour);
           const matchO = orderFilter === 'ALL' || t.woNumber === orderFilter;
           const matchC = contractor === 'ALL' || t.contractor === contractor;
           const matchP = ptw === 'ALL' || t.ptwStatus === ptw;
@@ -3185,13 +3187,23 @@
       let daysHeaderHTML = '';
       let shiftsHeaderHTML = '';
 
+      const activeDateFilterISO = (document.getElementById('dateFilterInput')?.value || '').trim();
+
       for (let d = 0; d < totalDays; d++) {
         const dayWidth = 24 * HOUR_WIDTH_PX;
         const dParts = hourToDateParts(d * 24);
+        const isFilteredDay = activeDateFilterISO && dParts.dateISO === activeDateFilterISO;
+        const dayHeaderBg = isFilteredDay
+          ? 'bg-[#95D600] text-[#00323C] ring-2 ring-inset ring-[#00424F]'
+          : 'text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-800/90';
+        const daySubTextCls = isFilteredDay
+          ? 'text-[10px] font-mono font-bold text-[#00323C]'
+          : 'text-[10px] font-mono font-normal text-slate-500 dark:text-slate-400';
+
         daysHeaderHTML += `
-          <div style="width: ${dayWidth}px" class="shrink-0 border-r border-slate-300 dark:border-slate-700 px-3 py-1.5 font-extrabold text-xs text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-800/90 flex items-center justify-between">
-            <span>${escapeHTML(dParts.dateNL)}</span>
-            <span class="text-[10px] font-mono font-normal text-slate-500 dark:text-slate-400">Dag +${d} • ${dParts.dateISO}</span>
+          <div style="width: ${dayWidth}px" class="shrink-0 border-r border-slate-300 dark:border-slate-700 px-3 py-1.5 font-extrabold text-xs ${dayHeaderBg} flex items-center justify-between">
+            <span>${isFilteredDay ? '📍 ' : ''}${escapeHTML(dParts.dateNL)}</span>
+            <span class="${daySubTextCls}">Dag +${d} • ${dParts.dateISO}</span>
           </div>
         `;
         const block6 = 6 * HOUR_WIDTH_PX;
@@ -3331,11 +3343,15 @@
 
               <div style="width: ${timelineWidth}px" class="relative shrink-0 h-full flex items-center ${rowTrackHighlight}">
                 <div class="absolute inset-0 flex pointer-events-none">
-                  ${Array.from({ length: totalDays }).map(() => `
-                    <div style="width: ${6 * HOUR_WIDTH_PX}px" class="h-full border-r border-slate-100 dark:border-slate-800/60 bg-slate-900/[0.02] dark:bg-indigo-950/15"></div>
-                    <div style="width: ${12 * HOUR_WIDTH_PX}px" class="h-full border-r border-slate-100 dark:border-slate-800/60"></div>
-                    <div style="width: ${6 * HOUR_WIDTH_PX}px" class="h-full border-r border-slate-300/80 dark:border-slate-700/80 bg-slate-900/[0.02] dark:bg-indigo-950/15"></div>
-                  `).join('')}
+                  ${Array.from({ length: totalDays }).map((_, dIdx) => {
+                    const isFocusDay = activeDateFilterISO && hourToDateParts(dIdx * 24).dateISO === activeDateFilterISO;
+                    const focusOverlay = isFocusDay ? 'bg-[#95D600]/15 dark:bg-[#95D600]/15' : '';
+                    return `
+                      <div style="width: ${6 * HOUR_WIDTH_PX}px" class="h-full border-r border-slate-100 dark:border-slate-800/60 ${isFocusDay ? focusOverlay : 'bg-slate-900/[0.02] dark:bg-indigo-950/15'}"></div>
+                      <div style="width: ${12 * HOUR_WIDTH_PX}px" class="h-full border-r border-slate-100 dark:border-slate-800/60 ${focusOverlay}"></div>
+                      <div style="width: ${6 * HOUR_WIDTH_PX}px" class="h-full border-r border-slate-300/80 dark:border-slate-700/80 ${isFocusDay ? focusOverlay : 'bg-slate-900/[0.02] dark:bg-indigo-950/15'}"></div>
+                    `;
+                  }).join('')}
                 </div>
 
                 ${effectiveGhostHTML}
@@ -3403,6 +3419,24 @@
       const masterCb = document.getElementById('ganttMasterSelectCheckbox');
       if (masterCb) {
         masterCb.indeterminate = someVisibleSelected;
+      }
+
+      // Scroll horizontaal automatisch naar de gekozen datum (of eerst zichtbare gefilterde taak)
+      if (activeDateFilterISO) {
+        const targetMs = parseDateToUtcMs(activeDateFilterISO);
+        if (Number.isFinite(targetMs)) {
+          const dayDiff = Math.max(0, Math.round((targetMs - timelineOriginMs) / MS_PER_DAY));
+          const targetPx = Math.max(0, (dayDiff * 24 * HOUR_WIDTH_PX) - 24);
+          requestAnimationFrame(() => {
+            container.scrollTo({ left: targetPx, behavior: 'smooth' });
+          });
+        }
+      } else if (isAnyFilterActive() && filtered.length > 0) {
+        const earliestHour = Math.min(...filtered.map(t => Math.min(t.startHour, t.es)));
+        const targetPx = Math.max(0, (earliestHour * HOUR_WIDTH_PX) - 48);
+        requestAnimationFrame(() => {
+          container.scrollTo({ left: targetPx, behavior: 'smooth' });
+        });
       }
     }
 
