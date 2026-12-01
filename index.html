@@ -292,7 +292,7 @@
   <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
 
     <!-- KPI DASHBOARD HEADER -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
       <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
         <div class="flex items-start justify-between">
           <div>
@@ -327,6 +327,26 @@
         </div>
         <div class="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full mt-3 overflow-hidden">
           <div id="kpiCriticalBar" class="bg-gradient-to-r from-red-500 to-emerald-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- NIEUW KPI-KOPJE: VOORTGANG T.O.V. PLANNING -->
+      <div id="kpiPlanVarianceCard" class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm transition-colors">
+        <div class="flex items-start justify-between">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Voortgang t.o.v. Planning</span>
+            <div class="mt-1.5 flex items-baseline gap-2">
+              <span id="kpiPlanActualPct" class="text-2xl sm:text-3xl font-extrabold font-mono text-slate-900 dark:text-white">0%</span>
+              <span id="kpiPlanExpectedPct" class="text-xs font-mono font-semibold text-slate-500 dark:text-slate-400">Plan: 0%</span>
+            </div>
+          </div>
+          <div id="kpiPlanVarianceIconBox" class="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <i class="fa-solid fa-chart-line"></i>
+          </div>
+        </div>
+        <div class="mt-2.5 flex items-center justify-between gap-2 text-xs">
+          <span id="kpiPlanVarianceDelta" class="font-bold text-emerald-600 dark:text-emerald-400">Op schema (0%)</span>
+          <span id="kpiPlanLagCount" class="text-[11px] font-mono text-slate-400"></span>
         </div>
       </div>
 
@@ -365,6 +385,29 @@
           <i class="fa-solid fa-circle-check text-emerald-500"></i>
           <span>Geen vertraagde taken</span>
         </div>
+      </div>
+    </section>
+
+    <!-- TOP 3 ACHTERSTAND T.O.V. PLANNING (WORDT AUTOMATISCH GETOOND ALS VOORTGANG < PLANNING) -->
+    <section id="behindScheduleTop3Banner" class="hidden bg-rose-50/95 dark:bg-rose-950/45 border border-rose-300 dark:border-rose-800/80 rounded-2xl p-4 shadow-sm">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <div class="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <i class="fa-solid fa-clock-rotate-left"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 id="behindScheduleTitle" class="text-xs sm:text-sm font-extrabold text-rose-950 dark:text-rose-100">
+                Voortgang loopt achter op planning — Top 3 achterblijvers
+              </h3>
+              <span id="behindScheduleSummaryBadge" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-rose-600 text-white"></span>
+            </div>
+            <p class="text-[11px] text-rose-800/90 dark:text-rose-300/85 mt-0.5">
+              Gebaseerd op de geplande start- en eindtijden ten opzichte van het huidige tijdstip. Klik op een taak om de voortgang of planning bij te werken.
+            </p>
+          </div>
+        </div>
+        <div id="behindScheduleTop3List" class="grid grid-cols-1 md:grid-cols-3 gap-2.5 flex-1 max-w-4xl"></div>
       </div>
     </section>
 
@@ -2380,6 +2423,121 @@
       document.getElementById('kpiCriticalProgress').textContent = `${critPct}%`;
       document.getElementById('kpiOverallProgress').textContent = `(Totaal: ${allPct}%)`;
       document.getElementById('kpiCriticalBar').style.width = `${critPct}%`;
+
+      // --- VOORTGANG T.O.V. PLANNING & TOP 3 ACHTERBLIJVERS ---
+      const nowUtcMs = Date.now();
+      const nowAbsHour = Math.max(0, (nowUtcMs - timelineOriginMs) / MS_PER_HOUR);
+
+      let plannedDoneHours = 0;
+      const behindTasks = [];
+
+      enrichedList.forEach(t => {
+        const dur = Math.max(1, Number(t.duration) || 1);
+        const startH = Number(t.es);
+        const endH = Number(t.ef);
+
+        let expectedPct = 0;
+        if (nowAbsHour <= startH) {
+          expectedPct = 0;
+        } else if (nowAbsHour >= endH) {
+          expectedPct = 100;
+        } else {
+          expectedPct = Math.round(((nowAbsHour - startH) / Math.max(1, endH - startH)) * 100);
+        }
+
+        const actualPct = Math.min(100, Math.max(0, Number(t.progress) || 0));
+        plannedDoneHours += dur * (expectedPct / 100);
+
+        const gapPct = Math.round(expectedPct - actualPct);
+        const gapHours = Math.round((dur * (gapPct / 100)) * 10) / 10;
+
+        if (gapPct > 0 && actualPct < 100) {
+          behindTasks.push({
+            task: t,
+            expectedPct,
+            actualPct,
+            gapPct,
+            gapHours
+          });
+        }
+      });
+
+      const plannedPct = allTotalDur > 0 ? Math.round((plannedDoneHours / allTotalDur) * 100) : 0;
+      const varianceDelta = allPct - plannedPct;
+
+      const planActualEl = document.getElementById('kpiPlanActualPct');
+      const planExpectedEl = document.getElementById('kpiPlanExpectedPct');
+      const planDeltaEl = document.getElementById('kpiPlanVarianceDelta');
+      const planLagCountEl = document.getElementById('kpiPlanLagCount');
+      const planCardEl = document.getElementById('kpiPlanVarianceCard');
+      const planIconBoxEl = document.getElementById('kpiPlanVarianceIconBox');
+      const top3BannerEl = document.getElementById('behindScheduleTop3Banner');
+      const top3ListEl = document.getElementById('behindScheduleTop3List');
+      const top3BadgeEl = document.getElementById('behindScheduleSummaryBadge');
+
+      if (planActualEl && planExpectedEl && planDeltaEl) {
+        planActualEl.textContent = `${allPct}%`;
+        planExpectedEl.textContent = `Plan: ${plannedPct}%`;
+
+        // Sorteer achterblijvers op grootste achterstand in uren, daarna achterstand in % en Rode Draad prioriteit
+        behindTasks.sort((a, b) =>
+          (b.gapHours - a.gapHours) ||
+          (b.gapPct - a.gapPct) ||
+          ((b.task.isCritical ? 1 : 0) - (a.task.isCritical ? 1 : 0))
+        );
+
+        const isBehindOverall = allPct < plannedPct && behindTasks.length > 0;
+
+        if (isBehindOverall) {
+          planCardEl.classList.add('border-rose-500/70', 'dark:border-rose-500/60');
+          planIconBoxEl.className = 'w-9 h-9 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center animate-pulse';
+          planDeltaEl.className = 'font-bold text-rose-600 dark:text-rose-400';
+          planDeltaEl.innerHTML = `<i class="fa-solid fa-arrow-trend-down mr-1"></i>${varianceDelta}% achter op schema`;
+          if (planLagCountEl) planLagCountEl.textContent = `${behindTasks.length} achter`;
+
+          if (top3BannerEl && top3ListEl) {
+            const top3 = behindTasks.slice(0, 3);
+            if (top3BadgeEl) {
+              top3BadgeEl.textContent = `Werkelijk ${allPct}% vs. Plan ${plannedPct}% (${varianceDelta}%)`;
+            }
+            top3ListEl.innerHTML = top3.map((item, idx) => {
+              const t = item.task;
+              const code = `${t.woNumber}${t.actNumber ? '#' + t.actNumber : ''}`;
+              return `
+                <button type="button" onclick="openTaskModal('${t.id}')" class="text-left p-2.5 rounded-xl bg-white dark:bg-slate-900/95 hover:bg-rose-100/70 dark:hover:bg-slate-800 border border-rose-200 dark:border-rose-800/70 shadow-sm transition-all flex flex-col justify-between gap-1.5">
+                  <div class="flex items-center justify-between gap-1.5">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="w-5 h-5 rounded-md bg-rose-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0">#${idx + 1}</span>
+                      <span class="font-mono font-bold text-xs text-slate-900 dark:text-white truncate">${escapeHTML(code)}</span>
+                      ${t.isCritical ? '<span class="px-1 py-0.2 rounded bg-red-600 text-white text-[8px] font-extrabold shrink-0">RD</span>' : ''}
+                    </div>
+                    <span class="text-[10px] font-mono font-extrabold text-rose-600 dark:text-rose-400 shrink-0">-${item.gapPct}% (-${item.gapHours}u)</span>
+                  </div>
+                  <div class="text-[11px] font-semibold text-slate-800 dark:text-slate-200 truncate" title="${escapeHTML(t.name)}">${escapeHTML(t.name)}</div>
+                  <div class="flex items-center justify-between text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                    <span>Nu: <strong class="text-slate-800 dark:text-slate-200">${item.actualPct}%</strong> / Plan: <strong>${item.expectedPct}%</strong></span>
+                    <span class="truncate max-w-[90px]">${escapeHTML(t.contractor)}</span>
+                  </div>
+                </button>
+              `;
+            }).join('');
+            top3BannerEl.classList.remove('hidden');
+          }
+        } else {
+          planCardEl.classList.remove('border-rose-500/70', 'dark:border-rose-500/60');
+          planIconBoxEl.className = 'w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center';
+          planDeltaEl.className = 'font-bold text-emerald-600 dark:text-emerald-400';
+          if (varianceDelta > 0) {
+            planDeltaEl.innerHTML = `<i class="fa-solid fa-arrow-trend-up mr-1"></i>+${varianceDelta}% voor op schema`;
+          } else {
+            planDeltaEl.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i>Op schema (0%)`;
+          }
+          if (planLagCountEl) {
+            planLagCountEl.textContent = behindTasks.length > 0 ? `${behindTasks.length} deeltaak achter` : '';
+          }
+          if (top3BannerEl) top3BannerEl.classList.add('hidden');
+        }
+      }
 
       const openPtws = enrichedList.filter(t => t.ptwStatus !== 'Vrijgegeven' && t.status !== 'Gereed');
       const criticalOpenPtws = criticalTasks.filter(t => t.ptwStatus !== 'Vrijgegeven' && t.status !== 'Gereed');
