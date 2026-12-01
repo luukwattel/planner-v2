@@ -153,14 +153,7 @@
         padding-bottom: 5.25rem !important;
       }
     }
-    body.force-mobile-preview {
-      max-width: 430px;
-      margin: 0 auto;
-      border-left: 2px solid rgba(149, 214, 0, 0.35);
-      border-right: 2px solid rgba(149, 214, 0, 0.35);
-      box-shadow: 0 0 40px rgba(0, 0, 0, 0.55);
-      padding-bottom: 5.25rem !important;
-    }
+
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-[#95D600] selection:text-[#00424F]">
@@ -214,11 +207,6 @@
               <span class="hidden sm:inline">Projecten</span>
             </button>
           </div>
-
-          <button id="viewportModeBtn" onclick="toggleViewportDisplayMode()" title="Wissel tussen Mobiele en Desktop weergave" class="flex items-center gap-1.5 h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl text-xs font-bold transition-all border shadow-sm bg-[#002E37] hover:bg-[#065768] text-[#95D600] border-[#95D600]/35 shrink-0">
-            <i id="viewportModeIcon" class="fa-solid fa-mobile-screen-button"></i>
-            <span id="viewportModeLabel" class="hidden sm:inline">Mobiel</span>
-          </button>
 
           <button id="cloudStatusBtn" onclick="openCloudSettingsModal()" title="Firebase Cloud Sync &amp; Team-toegang beheren" class="flex items-center gap-2 h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl text-xs font-bold transition-all border shadow-sm bg-[#002E37] hover:bg-[#065768] text-white border-[#95D600]/35 shrink-0">
             <span id="cloudStatusDot" class="h-2.5 w-2.5 rounded-full bg-slate-400"></span>
@@ -7103,65 +7091,51 @@
       }
     }
 
-    const VIEWPORT_PREF_KEY = 'sto_control_viewport_pref_v1';
-    let forceMobilePreview = false;
+    function isMobileDeviceScreen() {
+      const hasTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+      const mobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
+      return window.innerWidth < 768 || (mobileUA && hasTouch && window.innerWidth < 1024);
+    }
 
     function isCompactMobileViewport() {
-      return forceMobilePreview || window.innerWidth < 768;
+      return isMobileDeviceScreen();
     }
 
     function applyViewportDisplayState(autoInit = false) {
-      const isMobileScreen = window.innerWidth < 768;
-      const mobileActive = forceMobilePreview || isMobileScreen;
-      document.body.classList.toggle('mobile-view-active', mobileActive);
-      document.body.classList.toggle('force-mobile-preview', forceMobilePreview && !isMobileScreen);
+      const mobileOnly = isMobileDeviceScreen();
+      document.body.classList.toggle('mobile-view-active', mobileOnly);
+      document.body.classList.toggle('desktop-view-active', !mobileOnly);
 
-      const icon = document.getElementById('viewportModeIcon');
-      const label = document.getElementById('viewportModeLabel');
-      const btn = document.getElementById('viewportModeBtn');
       const mobNav = document.getElementById('mobileBottomNav');
       const kpiGrid = document.getElementById('kpiDashboardGrid');
+      const filterDrawer = document.getElementById('filterFieldsDrawer');
 
-      if (forceMobilePreview && !isMobileScreen) {
-        if (icon) icon.className = 'fa-solid fa-desktop';
-        if (label) label.textContent = 'Desktop';
-        if (btn) btn.title = 'Terug naar brede Desktop weergave';
-        if (mobNav) mobNav.classList.remove('md:hidden');
+      if (mobileOnly) {
+        if (mobNav) {
+          mobNav.classList.remove('hidden');
+          mobNav.classList.add('flex');
+        }
         if (kpiGrid) kpiGrid.className = 'grid grid-cols-2 gap-2.5';
       } else {
-        if (icon) icon.className = 'fa-solid fa-mobile-screen-button';
-        if (label) label.textContent = isMobileScreen ? 'Mobiel' : 'Mobiel';
-        if (btn) btn.title = isMobileScreen ? 'Mobiele weergave actief' : 'Bekijk in Mobiele weergave';
-        if (mobNav) mobNav.classList.add('md:hidden');
-        if (kpiGrid) kpiGrid.className = 'grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-4';
+        // Op desktop uitsluitend de desktop-versie afdwingen
+        if (mobNav) {
+          mobNav.classList.add('hidden');
+          mobNav.classList.remove('flex');
+        }
+        if (kpiGrid) kpiGrid.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4';
+        if (filterDrawer) {
+          filterDrawer.classList.remove('hidden');
+          filterDrawer.classList.add('grid');
+        }
       }
 
-      // Op echte telefoons bij eerste opening standaard starten in de overzichtelijke SAP Orders & Subtaken weergave (of Gantt als gebruiker wisselt)
-      if (autoInit && isMobileScreen && currentView === 'gantt') {
-        currentView = 'orders';
-        setAllOrdersExpanded(true);
-      }
-    }
-
-    function toggleViewportDisplayMode() {
-      if (window.innerWidth < 768) {
-        // Op telefoon wisselt de knop snel tussen Gantt Tijdlijn en Mobiele Kaartenlijst
-        const nextView = currentView === 'gantt' ? 'orders' : 'gantt';
-        if (nextView === 'orders') setAllOrdersExpanded(true);
-        switchView(nextView);
-        showToast(nextView === 'orders' ? 'Mobiele kaartenweergave geopend' : 'Gantt tijdlijn geopend');
-        return;
-      }
-      forceMobilePreview = !forceMobilePreview;
-      localStorage.setItem(VIEWPORT_PREF_KEY, forceMobilePreview ? 'mobile' : 'desktop');
-      applyViewportDisplayState(false);
-      if (forceMobilePreview) {
-        setAllOrdersExpanded(true);
-        switchView('orders');
-        showToast('Mobiele weergave geactiveerd');
-      } else {
-        switchView('gantt');
-        showToast('Desktop weergave hersteld');
+      if (autoInit) {
+        if (mobileOnly) {
+          currentView = 'orders';
+          setAllOrdersExpanded(true);
+        } else {
+          currentView = 'gantt';
+        }
       }
     }
 
@@ -7196,7 +7170,7 @@
       loadTasks();
       const firstTwo = Array.from(new Set(tasks.map(t => t.woNumber))).slice(0, 2);
       firstTwo.forEach(n => expandedOrders.add(n));
-      forceMobilePreview = localStorage.getItem(VIEWPORT_PREF_KEY) === 'mobile';
+      try { localStorage.removeItem('sto_control_viewport_pref_v1'); } catch (_) {}
       applyViewportDisplayState(true);
       switchView(currentView);
       initFirebaseIntegration();
