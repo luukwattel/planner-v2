@@ -23,6 +23,18 @@
           fontFamily: {
             sans: ['Inter', 'sans-serif'],
             mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            pz: {
+              petrol: '#00424F',
+              petrolDark: '#002E37',
+              petrolDeep: '#002229',
+              petrolCard: '#023843',
+              petrolHover: '#064E5C',
+              lime: '#95D600',
+              limeHover: '#82BC00',
+              limeSoft: '#B4E637'
+            }
           }
         }
       }
@@ -79,26 +91,79 @@
       padding-right: 2.1rem;
     }
     .dark .clean-select {
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%2394a3b8' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8' d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%2395D600' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8' d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+    }
+    /* PreZero Huisstijl (#00424F Donker Petrol + #95D600 PreZero Lime + Wit) */
+    html.dark body {
+      background-color: #00232A !important;
+      color: #F4F9F9 !important;
+    }
+    html.dark header {
+      background-color: rgba(0, 66, 79, 0.96) !important;
+      border-bottom-color: rgba(149, 214, 0, 0.28) !important;
+    }
+    html.dark .dark\:bg-slate-900,
+    html.dark .dark\:bg-slate-900\/95,
+    html.dark .dark\:bg-slate-900\/60 {
+      background-color: #003540 !important;
+    }
+    html.dark .dark\:bg-slate-800,
+    html.dark .dark\:bg-slate-800\/90,
+    html.dark .dark\:bg-slate-800\/80,
+    html.dark .dark\:bg-slate-800\/60,
+    html.dark .dark\:bg-slate-800\/40 {
+      background-color: #00424F !important;
+    }
+    html.dark .dark\:bg-slate-950 {
+      background-color: #00232A !important;
+    }
+    html.dark .dark\:border-slate-800,
+    html.dark .dark\:border-slate-800\/80,
+    html.dark .dark\:border-slate-700,
+    html.dark .dark\:border-slate-700\/90 {
+      border-color: rgba(149, 214, 0, 0.18) !important;
+    }
+    html.dark .dark\:hover\:bg-slate-800:hover,
+    html.dark .dark\:hover\:bg-slate-700:hover {
+      background-color: #075362 !important;
+    }
+    html:not(.dark) body {
+      background-color: #F2F7F7 !important;
+    }
+    html:not(.dark) header {
+      background-color: #00424F !important;
+      border-bottom-color: #95D600 !important;
+      color: #FFFFFF !important;
+    }
+    html:not(.dark) header #headerProjectTitle {
+      color: #FFFFFF !important;
+    }
+    html:not(.dark) header p {
+      color: #CBE0E4 !important;
     }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-red-500 selection:text-white">
+<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-[#95D600] selection:text-[#00424F]">
 
   <!-- TOP CONTROL BAR -->
   <header class="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-sm">
     <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-red-600 to-amber-600 flex items-center justify-center text-white shadow-lg shadow-red-600/20">
-            <i class="fa-solid fa-industry text-lg"></i>
+        <div class="flex items-center gap-3.5">
+          <!-- PreZero Huisstijl Logo Emblem (#00424F + #95D600 + Wit) -->
+          <div class="h-11 px-3 rounded-xl bg-[#00424F] border border-[#95D600]/50 flex items-center justify-center shadow-lg shadow-black/20 shrink-0" title="PreZero STO Control">
+            <svg width="78" height="32" viewBox="0 0 156 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="PreZero Logo">
+              <text x="4" y="27" fill="#FFFFFF" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="26" letter-spacing="-0.5">pre</text>
+              <text x="4" y="54" fill="#FFFFFF" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="26" letter-spacing="-0.5">zero</text>
+              <path d="M78 24 C78 13, 84 9, 96 9 L142 9 L142 38 C142 50, 135 55, 122 55 L92 55" stroke="#95D600" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
           </div>
           <div>
             <div class="flex items-center gap-2 flex-wrap">
-              <span id="headerRevisionBadge" class="text-[11px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">26TS-002</span>
-              <h1 id="headerProjectTitle" class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">STO Control — Orders &amp; Activiteiten Planner</h1>
+              <span id="headerRevisionBadge" class="text-[11px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#95D600]/20 text-[#95D600] border border-[#95D600]/40">26TS-002</span>
+              <h1 id="headerProjectTitle" class="text-base sm:text-lg font-extrabold tracking-tight text-white">STO Control — Orders &amp; Activiteiten Planner</h1>
             </div>
-            <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">SAP Orders &amp; Taken Import • Kritiek Pad (Rode Draad), Werkkalenders &amp; PTW</p>
+            <p class="text-xs text-slate-300 hidden sm:block">SAP Orders &amp; Taken Import • Kritiek Pad (Rode Draad), Werkkalenders &amp; PTW</p>
           </div>
         </div>
 
@@ -117,7 +182,7 @@
             <span>Rode Draad: AAN</span>
           </button>
 
-          <button onclick="openSapImportModal()" class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-sm transition-all active:scale-95">
+          <button onclick="openSapImportModal()" class="flex items-center gap-2 bg-[#00424F] hover:bg-[#065768] text-white border border-[#95D600]/45 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-sm transition-all active:scale-95">
             <i class="fa-solid fa-file-excel"></i>
             <span>SAP Import</span>
           </button>
@@ -127,7 +192,7 @@
             <span class="hidden md:inline">Kalenders</span>
           </button>
 
-          <button onclick="openTaskModal()" class="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition-all active:scale-95">
+          <button onclick="openTaskModal()" class="flex items-center gap-2 bg-[#95D600] hover:bg-[#82BC00] text-[#00323C] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold shadow-sm transition-all active:scale-95">
             <i class="fa-solid fa-plus"></i>
             <span>Nieuwe Taak</span>
           </button>
@@ -290,7 +355,7 @@
     </section>
 
     <!-- RODE DRAAD KETEN OVERZICHT BALK -->
-    <section id="rodeDraadBanner" class="bg-gradient-to-r from-red-950/90 via-slate-900 to-slate-900 text-white rounded-2xl p-3.5 sm:px-4 border border-red-500/40 shadow-md">
+    <section id="rodeDraadBanner" class="bg-gradient-to-r from-[#00424F] via-[#00313B] to-[#002830] text-white rounded-2xl p-3.5 sm:px-4 border border-[#95D600]/40 shadow-md">
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2.5 shrink-0">
           <span class="px-2.5 py-1 rounded-lg bg-red-600 text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 shadow-sm">
@@ -903,7 +968,7 @@
   <!-- LOGIN SCHERM OVERLAY (ACTIEF ZODRA FIREBASE IS GEKOPPELD) -->
   <div id="authGateModal" class="hidden fixed inset-0 z-[70] overflow-y-auto bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
-      <div class="px-6 py-5 bg-gradient-to-r from-red-600 to-amber-600 text-white flex items-center justify-between">
+      <div class="px-6 py-5 bg-[#00424F] border-b-2 border-[#95D600] text-white flex items-center justify-between">
         <div class="flex items-center gap-3">
           <div class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center">
             <i class="fa-solid fa-shield-halved text-lg"></i>
@@ -941,7 +1006,7 @@
           </button>
         </div>
 
-        <button type="submit" id="loginSubmitBtn" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-md shadow-indigo-600/20 flex items-center justify-center gap-2 transition-all">
+        <button type="submit" id="loginSubmitBtn" class="w-full py-2.5 px-4 rounded-xl bg-[#95D600] hover:bg-[#82BC00] text-[#00323C] text-sm font-extrabold shadow-md flex items-center justify-center gap-2 transition-all">
           <i class="fa-solid fa-right-to-bracket"></i>
           <span>Inloggen &amp; Live Planning Openen</span>
         </button>
@@ -3828,6 +3893,42 @@
     // =========================================================================
     // MS PROJECT-STIJL VECTOR GANTT PDF GENERATOR (MET ACTIEVE FILTERS)
     // =========================================================================
+    function getCurrentDownloaderDisplayName() {
+      if (fbUser && fbUser.email) {
+        const email = String(fbUser.email).trim();
+        const localPart = email.split('@')[0] || email;
+        const formattedName = localPart
+          .split(/[._-]+/)
+          .filter(Boolean)
+          .map(part => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+          .join(' ');
+        return formattedName ? `${formattedName} (${email})` : email;
+      }
+      return 'Lokale gebruiker (Offline)';
+    }
+
+    function getCurrentDownloaderFileSlug() {
+      if (fbUser && fbUser.email) {
+        const localPart = String(fbUser.email).split('@')[0] || 'gebruiker';
+        return localPart.replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase();
+      }
+      return 'lokaal';
+    }
+
+    function getUniqueDownloadStamp() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      const hh = String(now.getHours()).padStart(2, '0');
+      const min = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+      return {
+        displayNL: `${dd}-${mm}-${yyyy} ${hh}:${min}:${ss}`,
+        fileSlug: `${yyyy}${mm}${dd}_${hh}${min}${ss}`
+      };
+    }
+
     function pdfSafeText(input) {
       if (input === undefined || input === null) return '';
       return String(input)
@@ -4161,7 +4262,10 @@
       });
 
       const showLinks = Boolean(document.getElementById('showLinksCheckbox')?.checked);
-      const exportTimestamp = formatNowTimestampNL();
+      const dlStamp = getUniqueDownloadStamp();
+      const downloaderName = getCurrentDownloaderDisplayName();
+      const downloaderSlug = getCurrentDownloaderFileSlug();
+      const exportTimestamp = dlStamp.displayNL;
       const uniqueOrderCount = new Set(filtered.map(t => t.woNumber)).size;
 
       for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
@@ -4185,8 +4289,8 @@
         // 1. GANTT ACHTERGROND & TIJDLIJN RASTER (WEEKEND-ARCERING + UREN/DAGEN/WEKEN)
         const dayWidthPt = 24 * pxPerHour;
 
-        // Header balk achtergrond
-        doc.setFillColor(243, 246, 250);
+        // Header balk achtergrond in PreZero Petrol (#00424F)
+        doc.setFillColor(0, 66, 79);
         doc.rect(tableLeft, contentTop, tableWidth + ganttWidth, headerH, 'F');
 
         for (let d = 0; d < spanDays; d++) {
@@ -4209,14 +4313,14 @@
 
             doc.setFont('helvetica', 'bold');
             doc.setFontSize(fontSizeHeader);
-            doc.setTextColor(30, 41, 59);
+            doc.setTextColor(255, 255, 255);
             doc.text(pdfSafeText(dInfo.label), xDay + 3, contentTop + headerH * 0.42);
 
-            // 6-uurs vakjes (0, 6, 12, 18)
+            // 6-uurs vakjes (0, 6, 12, 18) in PreZero Lime
             const subTicks = [0, 6, 12, 18];
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(Math.max(5.2, fontSizeHeader - 1.3));
-            doc.setTextColor(100, 116, 139);
+            doc.setTextColor(149, 214, 0);
 
             subTicks.forEach((hr, sIdx) => {
               const sx = xDay + hr * pxPerHour;
@@ -4279,11 +4383,11 @@
         doc.setLineWidth(0.5);
         doc.line(ganttLeft, contentTop + headerH * 0.52, ganttRight, contentTop + headerH * 0.52);
 
-        // 2. LINKER TABEL KOLOM-HEADERS TEKENEN
+        // 2. LINKER TABEL KOLOM-HEADERS TEKENEN (Wit op PreZero Petrol)
         let colCursorX = tableLeft;
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(fontSizeHeader);
-        doc.setTextColor(15, 23, 42);
+        doc.setTextColor(255, 255, 255);
 
         cols.forEach(col => {
           doc.setDrawColor(203, 213, 225);
@@ -4304,9 +4408,9 @@
         doc.setLineWidth(0.9);
         doc.line(ganttLeft, contentTop, ganttLeft, bodyTop + bodyHeight);
 
-        // Onderlijn onder Header
-        doc.setDrawColor(100, 116, 139);
-        doc.setLineWidth(0.8);
+        // PreZero Lime accentlijn onder Header
+        doc.setDrawColor(149, 214, 0);
+        doc.setLineWidth(1.4);
         doc.line(tableLeft, bodyTop, ganttRight, bodyTop);
 
         // Bewaar balk-posities op deze pagina voor afhankelijkheidspijlen
@@ -4544,30 +4648,34 @@
         doc.setLineWidth(0.65);
         doc.rect(tableLeft, footerTop, tableWidth + ganttWidth, footerH - 12, 'FD');
 
-        // Linker project- & filterblok
-        const metaBlockW = Math.min(340, (tableWidth + ganttWidth) * 0.30);
+        // Linker project-, gebruiker- & filterblok (PreZero Huisstijl)
+        const metaBlockW = Math.min(410, (tableWidth + ganttWidth) * 0.34);
+        doc.setFillColor(0, 66, 79);
+        doc.rect(tableLeft, footerTop, metaBlockW, footerH - 12, 'F');
+        doc.setDrawColor(149, 214, 0);
+        doc.setLineWidth(1.0);
         doc.line(tableLeft + metaBlockW, footerTop, tableLeft + metaBlockW, footerTop + footerH - 12);
 
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(isA3 ? 6.8 : 7.8);
-        doc.setTextColor(15, 23, 42);
+        doc.setTextColor(255, 255, 255);
         const projHeaderTitle = document.getElementById('headerProjectTitle')?.textContent || 'STO Control Planning';
-        doc.text(fitTextToWidth(doc, `Project: ${projHeaderTitle}`, metaBlockW - 12), tableLeft + 6, footerTop + 11);
+        doc.text(fitTextToWidth(doc, `PreZero | ${projHeaderTitle}`, metaBlockW - 12), tableLeft + 6, footerTop + 11);
 
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(isA3 ? 6.2 : 7.0);
-        doc.setTextColor(51, 65, 85);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(isA3 ? 6.1 : 6.9);
+        doc.setTextColor(149, 214, 0);
         doc.text(
-          fitTextToWidth(doc, `Datum: ${exportTimestamp}   |   Scope: ${uniqueOrderCount} orders (${filtered.length}/${tasks.length} taken)`, metaBlockW - 12),
+          fitTextToWidth(doc, `Gedownload door: ${downloaderName}  |  ${exportTimestamp}`, metaBlockW - 12),
           tableLeft + 6,
           footerTop + 22
         );
 
-        doc.setFont('helvetica', activeFilter ? 'bold' : 'normal');
-        if (activeFilter) doc.setTextColor(180, 83, 9);
-        else doc.setTextColor(100, 116, 139);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(isA3 ? 6.0 : 6.7);
+        doc.setTextColor(220, 236, 239);
         doc.text(
-          fitTextToWidth(doc, `Filter: ${filterSummary}`, metaBlockW - 12),
+          fitTextToWidth(doc, `Scope: ${uniqueOrderCount} orders (${filtered.length}/${tasks.length} taken)  |  Filter: ${filterSummary}`, metaBlockW - 12),
           tableLeft + 6,
           footerTop + 32
         );
@@ -4644,7 +4752,7 @@
       const revSlug = revList.length === 1 ? revList[0].replace(/[^a-zA-Z0-9_-]/g, '') : 'STO';
       const suffix = activeFilter ? 'Gefilterd' : 'Volledig';
       const modeSlug = isA3 ? '_A3' : '';
-      const fileName = `2026_planning_${revSlug}_${suffix}${modeSlug}.pdf`;
+      const fileName = `PreZero_Planning_${revSlug}_${suffix}${modeSlug}_${dlStamp.fileSlug}_${downloaderSlug}.pdf`;
 
       doc.save(fileName);
 
@@ -4784,8 +4892,28 @@
         { wch: 18 }, { wch: 18 }, { wch: 18 }
       ];
 
-      // Tabblad 3: Filterverantwoording & Tijddefinities
+      const dlStamp = getUniqueDownloadStamp();
+      const downloaderName = getCurrentDownloaderDisplayName();
+      const downloaderSlug = getCurrentDownloaderFileSlug();
+
+      // Voeg in Taken_Planning tevens per export de herkomstkolommen toe zodat ook losse kopieën altijd herleidbaar zijn
+      taskRows.forEach(row => {
+        row['Gedownload door'] = downloaderName;
+        row['Download Datum & Tijd'] = dlStamp.displayNL;
+      });
+      const wsTasksFinal = XLSX.utils.json_to_sheet(taskRows);
+      wsTasksFinal['!cols'] = [
+        ...wsTasks['!cols'],
+        { wch: 34 },
+        { wch: 22 }
+      ];
+
+      // Tabblad 3: Export- & Filterverantwoording (unieke stempel met naam + datum + tijd)
       const filterInfoRows = [
+        { 'Parameter': 'Organisatie', 'Waarde': 'PreZero — STO Control' },
+        { 'Parameter': 'Gedownload door', 'Waarde': downloaderName },
+        { 'Parameter': 'Download Datum & Tijd', 'Waarde': dlStamp.displayNL },
+        { 'Parameter': 'Unieke Export-ID', 'Waarde': `${dlStamp.fileSlug}_${downloaderSlug}` },
         { 'Parameter': 'Exportstatus', 'Waarde': activeFilter ? 'GEFILTERDE SELECTIE' : 'VOLLEDIGE PLANNING' },
         { 'Parameter': 'Geëxporteerde taken', 'Waarde': `${filtered.length} van ${tasks.length}` },
         { 'Parameter': 'Geëxporteerde SAP-orders', 'Waarde': `${orderGroups.size}` },
@@ -4798,15 +4926,15 @@
         { 'Parameter': 'Alleen Rode Draad', 'Waarde': document.getElementById('onlyCriticalCheckbox').checked ? 'JA' : 'NEE' }
       ];
       const wsFilter = XLSX.utils.json_to_sheet(filterInfoRows);
-      wsFilter['!cols'] = [{ wch: 26 }, { wch: 36 }];
+      wsFilter['!cols'] = [{ wch: 44 }, { wch: 42 }];
 
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, wsTasks, 'Taken_Planning');
+      XLSX.utils.book_append_sheet(wb, wsTasksFinal, 'Taken_Planning');
       XLSX.utils.book_append_sheet(wb, wsOrders, 'Orders_Samenvatting');
-      XLSX.utils.book_append_sheet(wb, wsFilter, 'Filter_Info');
+      XLSX.utils.book_append_sheet(wb, wsFilter, 'Export_en_Filter_Info');
 
       const suffix = activeFilter ? 'Gefilterd' : 'Volledig';
-      XLSX.writeFile(wb, `STO_SAP_Planning_${suffix}.xlsx`);
+      XLSX.writeFile(wb, `PreZero_STO_Planning_${suffix}_${dlStamp.fileSlug}_${downloaderSlug}.xlsx`);
 
       showToast(activeFilter
         ? `Excel geëxporteerd met actief filter (${filtered.length} van ${tasks.length} taken)`
@@ -4875,10 +5003,12 @@
       const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
 
+      const dlStamp = getUniqueDownloadStamp();
+      const downloaderSlug = getCurrentDownloaderFileSlug();
       const suffix = activeFilter ? 'Gefilterd' : 'Volledig';
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `STO_SAP_Orders_Taken_${suffix}.csv`);
+      link.setAttribute('download', `PreZero_STO_Orders_Taken_${suffix}_${dlStamp.fileSlug}_${downloaderSlug}.csv`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
