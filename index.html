@@ -255,6 +255,10 @@
                 <i class="fa-solid fa-link text-amber-500 w-4"></i>
                 <span>Herstel alleen keten-overlaps</span>
               </button>
+              <button onclick="commitCurrentAsOriginalBaseline()" class="w-full text-left px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2.5">
+                <i class="fa-solid fa-bookmark text-amber-500 w-4"></i>
+                <span>Zet huidige datums als basislijn</span>
+              </button>
               <button onclick="exportToPDF('wallchart')" class="w-full text-left px-4 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2.5">
                 <i class="fa-solid fa-file-pdf text-rose-600 w-4"></i>
                 <span>Exporteer PDF Planningskaart (1 vel • filter)</span>
@@ -408,6 +412,41 @@
           </div>
         </div>
         <div id="behindScheduleTop3List" class="grid grid-cols-1 md:grid-cols-3 gap-2.5 flex-1 max-w-4xl"></div>
+      </div>
+    </section>
+
+    <!-- OVERZICHT DOORGESCHOVEN ACTIVITEITEN NAAR EEN ANDERE DAG (UITLOOP / KETEN-EFFECT) -->
+    <section id="dayShiftImpactBanner" class="hidden bg-amber-50/95 dark:bg-amber-950/45 border border-amber-300 dark:border-amber-700/80 rounded-2xl p-4 shadow-sm">
+      <div class="flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-start sm:items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shrink-0 shadow-sm">
+              <i class="fa-solid fa-calendar-day"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 id="dayShiftBannerTitle" class="text-xs sm:text-sm font-extrabold text-amber-950 dark:text-amber-100">
+                  Doorgeschoven activiteiten naar een andere dag (Uitloop)
+                </h3>
+                <span id="dayShiftCountBadge" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-amber-600 text-white"></span>
+              </div>
+              <p class="text-[11px] text-amber-900/85 dark:text-amber-200/80 mt-0.5">
+                Onderstaande taken schuiven door uitloop of voorgangers door naar een andere datum. De oorspronkelijke startdatum blijft bewaard ter vergelijking.
+              </p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="toggleOnlyShiftedFilter()" id="quickFilterShiftedBtn" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm transition-colors flex items-center gap-1.5">
+              <i class="fa-solid fa-filter"></i>
+              <span id="quickFilterShiftedLabel">Filter doorgeschoven taken</span>
+            </button>
+            <button type="button" onclick="commitCurrentAsOriginalBaseline()" title="Sla de huidige startdatums op als nieuwe oorspronkelijke basislijn" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-amber-300 dark:border-amber-700 text-xs font-semibold transition-colors">
+              <i class="fa-solid fa-bookmark mr-1 text-amber-500"></i>Basislijn vastzetten
+            </button>
+          </div>
+        </div>
+
+        <div id="dayShiftCardsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5"></div>
       </div>
     </section>
 
@@ -669,7 +708,8 @@
               <th class="py-3.5 px-3">PTW / Status</th>
               <th class="py-3.5 px-3">Activiteit &amp; Functieplaats</th>
               <th class="py-3.5 px-3">Contractor</th>
-              <th class="py-3.5 px-3">Startdatum &amp; Tijd</th>
+              <th class="py-3.5 px-3">Oorspr. Start</th>
+              <th class="py-3.5 px-3">Nieuwe / Eff. Start</th>
               <th class="py-3.5 px-3 text-right">Duur</th>
               <th class="py-3.5 px-3">Eind (Eff.)</th>
               <th class="py-3.5 px-3 text-right">Speling</th>
@@ -937,18 +977,32 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label for="startDateInput" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Startdatum *</label>
-            <input type="date" id="startDateInput" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-sm font-semibold focus:border-indigo-500 outline-none">
+        <div class="space-y-2">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label for="startDateInput" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Startdatum *</label>
+              <input type="date" id="startDateInput" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-sm font-semibold focus:border-indigo-500 outline-none">
+            </div>
+            <div>
+              <label for="startHourOfDay" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Starttijd (Uur / Shift)</label>
+              <select id="startHourOfDay" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-mono focus:border-indigo-500 outline-none"></select>
+            </div>
+            <div>
+              <label for="durationHours" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Doorlooptijd (uren) *</label>
+              <input type="number" id="durationHours" min="1" max="1000" step="1" value="4" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-sm font-bold focus:border-indigo-500 outline-none">
+            </div>
           </div>
-          <div>
-            <label for="startHourOfDay" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Starttijd (Uur / Shift)</label>
-            <select id="startHourOfDay" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-mono focus:border-indigo-500 outline-none"></select>
-          </div>
-          <div>
-            <label for="durationHours" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Doorlooptijd (uren) *</label>
-            <input type="number" id="durationHours" min="1" max="1000" step="1" value="4" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-sm font-bold focus:border-indigo-500 outline-none">
+
+          <!-- Oorspronkelijke datum & tijd weergave -->
+          <div id="modalOriginalDateBar" class="hidden px-3 py-2 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 text-slate-600 dark:text-slate-300">
+              <i class="fa-solid fa-clock-rotate-left text-amber-500"></i>
+              <span>Oorspronkelijke planning: <strong id="modalOriginalDateText" class="font-mono text-slate-900 dark:text-white"></strong></span>
+              <span id="modalOriginalShiftBadge" class="hidden font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300"></span>
+            </div>
+            <button type="button" id="modalRestoreOrigDateBtn" onclick="restoreTaskOriginalDateInModal()" class="hidden text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
+              Herstel oorspronkelijke datum
+            </button>
           </div>
         </div>
 
@@ -1389,6 +1443,7 @@
             tag: ord.functieplaats || 'NL01',
             contractor: wp,
             startHour: cursorHour,
+            originalStartHour: cursorHour,
             duration: dur,
             predecessorId: prevTaskId,
             progress: 0,
@@ -1408,6 +1463,7 @@
           if (firstOfCurr && lastOfPrev && !firstOfCurr.predecessorId) {
             firstOfCurr.predecessorId = lastOfPrev.id;
             firstOfCurr.startHour = Math.max(firstOfCurr.startHour, lastOfPrev.startHour + lastOfPrev.duration);
+            firstOfCurr.originalStartHour = firstOfCurr.startHour;
           }
         }
       });
@@ -1989,6 +2045,7 @@
             tag: act.functieplaats || ord.functieplaats || 'NL01',
             contractor,
             startHour: cursorHour,
+            originalStartHour: cursorHour,
             duration: act.duration,
             predecessorId: chainActs ? prevId : '',
             progress: 0,
@@ -2111,6 +2168,12 @@
 
       tasks.forEach(t => {
         t.startHour = Math.max(0, Math.round(Number(t.startHour) || 0));
+        if (!Number.isFinite(Number(t.originalStartHour))) {
+          t.originalStartHour = t.startHour;
+          repaired = true;
+        } else {
+          t.originalStartHour = Math.max(0, Math.round(Number(t.originalStartHour)));
+        }
         t.duration = Math.max(1, Math.round(Number(t.duration) || 1));
         t.progress = Math.min(100, Math.max(0, Math.round(Number(t.progress) || 0)));
 
@@ -2161,8 +2224,11 @@
       tasks.forEach(t => {
         const cal = getContractorCalendar(t.contractor);
         const calDaysNeeded = Math.max(1, Math.ceil(t.duration / Math.max(0.5, Number(cal.hoursPerDay) || 8)));
+        const origStart = Number.isFinite(Number(t.originalStartHour)) ? Number(t.originalStartHour) : t.startHour;
         taskMap.set(t.id, {
           ...t,
+          originalStartHour: origStart,
+          originalEndHour: origStart + t.duration,
           plannedEndHour: t.startHour + t.duration,
           successors: [],
           es: t.startHour,
@@ -2331,7 +2397,24 @@
         ? Math.ceil((maxHorizonHour + 24) / 24)
         : MIN_DAYS;
 
+      // Bereken per taak hoeveel uren en kalenderdagen deze is doorgeschoven t.o.v. de oorspronkelijke datum
+      taskMap.forEach(node => {
+        const origDayIdx = Math.floor(node.originalStartHour / 24);
+        const effDayIdx = Math.floor(node.es / 24);
+        const origEndDayIdx = Math.floor(Math.max(node.originalStartHour, node.originalEndHour - 0.01) / 24);
+        const effEndDayIdx = Math.floor(Math.max(node.es, node.ef - 0.01) / 24);
+
+        node.shiftHours = Math.round((node.es - node.originalStartHour) * 10) / 10;
+        node.dayShiftCount = effDayIdx - origDayIdx;
+        node.endDayShiftCount = effEndDayIdx - origEndDayIdx;
+        node.shiftedToOtherDay = node.dayShiftCount > 0 || node.endDayShiftCount > 0;
+        node.pushedByPredecessor = node.hasConflict;
+      });
+
       const conflicts = Array.from(taskMap.values()).filter(n => n.hasConflict);
+      const dayShiftedTasks = Array.from(taskMap.values())
+        .filter(n => n.shiftedToOtherDay || (n.hasConflict && n.conflictHours > 0))
+        .sort((a, b) => (b.dayShiftCount - a.dayShiftCount) || (b.shiftHours - a.shiftHours) || (a.es - b.es));
 
       return {
         enrichedMap: taskMap,
@@ -2340,7 +2423,8 @@
         totalDurationHours,
         totalDays,
         totalAxisHours: totalDays * 24,
-        conflicts
+        conflicts,
+        dayShiftedTasks
       };
     }
 
@@ -2570,6 +2654,55 @@
         delayedEl.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-500"></i><span>Geen vertraagde taken</span>`;
       }
 
+      // --- OVERZICHT DOORGESCHOVEN ACTIVITEITEN NAAR ANDERE DAG ---
+      const dayShiftBanner = document.getElementById('dayShiftImpactBanner');
+      const dayShiftGrid = document.getElementById('dayShiftCardsGrid');
+      const dayShiftBadge = document.getElementById('dayShiftCountBadge');
+      const shiftedToAnotherDayList = enrichedList
+        .filter(n => n.shiftedToOtherDay)
+        .sort((a, b) => (b.dayShiftCount - a.dayShiftCount) || (b.shiftHours - a.shiftHours) || (a.es - b.es));
+
+      if (dayShiftBanner && dayShiftGrid) {
+        if (shiftedToAnotherDayList.length > 0) {
+          if (dayShiftBadge) {
+            dayShiftBadge.textContent = `${shiftedToAnotherDayList.length} ${shiftedToAnotherDayList.length === 1 ? 'taak' : 'taken'} op nieuwe dag`;
+          }
+          const shownShifted = shiftedToAnotherDayList.slice(0, 8);
+          dayShiftGrid.innerHTML = shownShifted.map(t => {
+            const origFmt = formatShutdownTime(t.originalStartHour);
+            const newFmt = formatShutdownTime(t.es);
+            const code = `${t.woNumber}${t.actNumber ? '#' + t.actNumber : ''}`;
+            const dayDiffLabel = t.dayShiftCount > 0
+              ? `+${t.dayShiftCount} ${t.dayShiftCount === 1 ? 'dag' : 'dagen'}`
+              : `+${t.endDayShiftCount}d eind`;
+            return `
+              <button type="button" onclick="openTaskModal('${t.id}')" class="text-left p-2.5 rounded-xl bg-white dark:bg-slate-900/95 hover:bg-amber-100/70 dark:hover:bg-slate-800 border border-amber-300/80 dark:border-amber-700/70 shadow-sm transition-all flex flex-col justify-between gap-1.5">
+                <div class="flex items-center justify-between gap-1.5">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="font-mono font-bold text-xs text-slate-900 dark:text-white truncate">${escapeHTML(code)}</span>
+                    ${t.isCritical ? '<span class="px-1 py-0.2 rounded bg-red-600 text-white text-[8px] font-extrabold shrink-0">RD</span>' : ''}
+                    ${t.hasConflict ? '<span title="Wacht op voorganger" class="px-1 py-0.2 rounded bg-amber-500 text-slate-950 text-[8px] font-extrabold shrink-0">Keten</span>' : ''}
+                  </div>
+                  <span class="text-[10px] font-mono font-extrabold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300 shrink-0">${dayDiffLabel} (+${t.shiftHours}u)</span>
+                </div>
+                <div class="text-[11px] font-semibold text-slate-800 dark:text-slate-200 truncate" title="${escapeHTML(t.name)}">${escapeHTML(t.name)}</div>
+                <div class="text-[10px] font-mono flex items-center justify-between gap-1 pt-0.5 border-t border-slate-100 dark:border-slate-800">
+                  <span class="text-slate-400 line-through" title="Oorspronkelijke startdatum">Oorspr: ${origFmt.dateNL.split(' ').slice(0, 2).join(' ')} ${origFmt.hh}</span>
+                  <span class="font-bold text-amber-700 dark:text-amber-300" title="Nieuwe geplande/effectieve startdatum">Nu: ${newFmt.dateNL.split(' ').slice(0, 2).join(' ')} ${newFmt.hh}</span>
+                </div>
+              </button>
+            `;
+          }).join('') + (shiftedToAnotherDayList.length > 8 ? `
+            <button type="button" onclick="toggleOnlyShiftedFilter()" class="p-2.5 rounded-xl bg-amber-100/80 dark:bg-amber-900/30 hover:bg-amber-200/80 border border-dashed border-amber-400 text-xs font-bold text-amber-900 dark:text-amber-200 flex items-center justify-center">
+              + Bekijk alle ${shiftedToAnotherDayList.length} doorgeschoven taken
+            </button>
+          ` : '');
+          dayShiftBanner.classList.remove('hidden');
+        } else {
+          dayShiftBanner.classList.add('hidden');
+        }
+      }
+
       const conflictBanner = document.getElementById('conflictBanner');
       if (cpm.conflicts.length > 0) {
         const names = cpm.conflicts.slice(0, 5).map(c => `${c.woNumber}${c.actNumber ? '#' + c.actNumber : ''}`).join(', ');
@@ -2676,7 +2809,8 @@
           const matchC = contractor === 'ALL' || t.contractor === contractor;
           const matchP = ptw === 'ALL' || t.ptwStatus === ptw;
           const matchCrit = !onlyCrit || t.isCritical;
-          return matchQ && matchDate && matchO && matchC && matchP && matchCrit;
+          const matchShifted = !onlyShiftedDayFilterActive || t.shiftedToOtherDay;
+          return matchQ && matchDate && matchO && matchC && matchP && matchCrit && matchShifted;
         })
         .sort((a, b) => (a.es - b.es) || (a.startHour - b.startHour));
     }
@@ -3115,13 +3249,23 @@
 
           const rowTrackHighlight = isSelected ? 'bg-rose-500/[0.06] dark:bg-rose-500/[0.09]' : '';
 
-          const effectiveGhostHTML = task.hasConflict ? `
+          const origLeft = task.originalStartHour * HOUR_WIDTH_PX;
+          const origWidth = Math.max(task.duration * HOUR_WIDTH_PX, 36);
+          const originalBaselineGhostHTML = (task.shiftedToOtherDay || Math.abs(task.shiftHours) >= 1) ? `
+            <div style="left: ${origLeft}px; width: ${origWidth}px;"
+                 title="Oorspronkelijke planning: ${formatShutdownTime(task.originalStartHour).label} → ${formatShutdownTime(task.originalEndHour).label}"
+                 class="absolute h-11 rounded-xl border border-dashed border-slate-400/75 dark:border-slate-500/75 bg-slate-400/10 pointer-events-none z-0 flex items-end justify-start pl-1.5 pb-0.5">
+              <span class="text-[8px] font-mono text-slate-500 dark:text-slate-400">Oorspr.</span>
+            </div>
+          ` : '';
+
+          const effectiveGhostHTML = originalBaselineGhostHTML + (task.hasConflict ? `
             <div style="left: ${effLeft}px; width: ${effWidth}px;"
                  title="Effectief uitvoeringsvenster na voorganger (${formatShutdownTime(task.es).label} → ${formatShutdownTime(task.ef).label})"
                  class="absolute h-11 rounded-xl border-2 border-dashed border-amber-500 bg-amber-500/10 dark:bg-amber-400/10 pointer-events-none z-0 flex items-center justify-end pr-2">
               <span class="text-[9px] font-mono font-bold text-amber-700 dark:text-amber-300 bg-amber-100/90 dark:bg-slate-900/90 px-1.5 py-0.5 rounded">Eff. start</span>
             </div>
-          ` : '';
+          ` : '');
 
           const calBadge = `${task.calendarInfo.daysPerWeek}d×${task.calendarInfo.hoursPerDay}u`;
 
@@ -3161,11 +3305,24 @@
                   <div class="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate mt-1" title="${escapeHTML(task.name)}">
                     ${escapeHTML(task.name)}
                   </div>
-                  <div class="flex items-center justify-between gap-2 mt-1.5">
-                    <span class="text-[10px] font-mono px-1.5 py-0.5 rounded border ${ptwStyle.cls} flex items-center gap-1">
-                      <i class="fa-solid ${ptwStyle.icon} text-[9px]"></i> ${startFmt.dateNL.split(' ').slice(0, 2).join(' ')}
-                    </span>
-                    <span title="Kalender ${escapeHTML(task.contractor)}: ${task.calendarInfo.daysPerWeek} dagen/week × ${task.calendarInfo.hoursPerDay}u/dag" class="text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-400 truncate max-w-[135px]">
+                  <div class="flex items-center justify-between gap-1.5 mt-1.5">
+                    ${task.shiftedToOtherDay || task.shiftHours > 0 ? (() => {
+                      const origFmt = formatShutdownTime(task.originalStartHour);
+                      const effFmt = formatShutdownTime(task.es);
+                      const dayBadge = task.dayShiftCount > 0 ? `+${task.dayShiftCount}d` : `+${task.shiftHours}u`;
+                      return `
+                        <span title="Oorspronkelijk: ${origFmt.label} → Nu: ${effFmt.label}" class="text-[10px] font-mono px-1.5 py-0.5 rounded border bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-400/50 flex items-center gap-1 truncate">
+                          <span class="line-through opacity-70">${origFmt.dateNL.split(' ').slice(0, 2).join(' ')}</span>
+                          <i class="fa-solid fa-arrow-right text-[8px]"></i>
+                          <span class="font-bold">${effFmt.dateNL.split(' ').slice(0, 2).join(' ')} (${dayBadge})</span>
+                        </span>
+                      `;
+                    })() : `
+                      <span class="text-[10px] font-mono px-1.5 py-0.5 rounded border ${ptwStyle.cls} flex items-center gap-1">
+                        <i class="fa-solid ${ptwStyle.icon} text-[9px]"></i> ${startFmt.dateNL.split(' ').slice(0, 2).join(' ')}
+                      </span>
+                    `}
+                    <span title="Kalender ${escapeHTML(task.contractor)}: ${task.calendarInfo.daysPerWeek} dagen/week × ${task.calendarInfo.hoursPerDay}u/dag" class="text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-400 truncate max-w-[115px]">
                       ${escapeHTML(task.contractor)} (${calBadge})
                     </span>
                   </div>
@@ -3330,7 +3487,11 @@
                 <span class="px-2 py-0.5 rounded border ${cStyle.badge} font-sans font-bold">
                   ${escapeHTML(act.contractor)} (${cal.daysPerWeek}d×${cal.hoursPerDay}u)
                 </span>
-                <span class="text-slate-500 dark:text-slate-400">${sFmt.dateNL} ${sFmt.hh} → ${eFmt.hh}</span>
+                ${act.shiftedToOtherDay ? (() => {
+                  const oFmt = formatShutdownTime(act.originalStartHour);
+                  const effFmt = formatShutdownTime(act.es);
+                  return `<span class="text-slate-400 line-through" title="Oorspronkelijke datum">${oFmt.dateNL}</span> <span class="font-bold text-amber-700 dark:text-amber-300">${effFmt.dateNL} ${effFmt.hh} → ${eFmt.hh} (+${act.dayShiftCount}d)</span>`;
+                })() : `<span class="text-slate-500 dark:text-slate-400">${sFmt.dateNL} ${sFmt.hh} → ${eFmt.hh}</span>`}
                 <span class="font-bold text-slate-900 dark:text-white">${act.duration}u</span>
                 <span class="text-indigo-600 dark:text-indigo-400 font-bold">${act.progress}%</span>
               </div>
@@ -3505,7 +3666,7 @@
       if (filtered.length === 0) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="11" class="py-10 text-center text-slate-500 dark:text-slate-400">
+            <td colspan="12" class="py-10 text-center text-slate-500 dark:text-slate-400">
               Geen taken gevonden voor de huidige filterselectie.
             </td>
           </tr>
@@ -3571,8 +3732,21 @@
               <div class="text-[10px] font-mono text-slate-400 mt-0.5">${cal.daysPerWeek}d/wk • ${cal.hoursPerDay}u/d</div>
             </td>
 
-            <td class="py-3 px-3 whitespace-nowrap font-mono text-[11px] text-slate-600 dark:text-slate-300">
-              ${startFmt.dateNL} • ${startFmt.hh}
+            <td class="py-3 px-3 whitespace-nowrap font-mono text-[11px] text-slate-400 dark:text-slate-500">
+              ${(() => {
+                const oFmt = formatShutdownTime(task.originalStartHour);
+                return `${oFmt.dateNL} • ${oFmt.hh}`;
+              })()}
+            </td>
+
+            <td class="py-3 px-3 whitespace-nowrap font-mono text-[11px] text-slate-700 dark:text-slate-200">
+              ${(() => {
+                const effFmt = formatShutdownTime(task.es);
+                const shiftedBadge = task.shiftedToOtherDay
+                  ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300 text-[10px] font-extrabold">+${task.dayShiftCount > 0 ? task.dayShiftCount + 'd' : task.endDayShiftCount + 'd'}</span>`
+                  : (task.shiftHours > 0 ? `<span class="ml-1.5 text-[10px] text-amber-600 dark:text-amber-400 font-bold">(+${task.shiftHours}u)</span>` : '');
+                return `<span class="${task.shiftedToOtherDay ? 'font-bold text-amber-700 dark:text-amber-300' : ''}">${effFmt.dateNL} • ${effFmt.hh}</span>${shiftedBadge}`;
+              })()}
             </td>
 
             <td class="py-3 px-3 text-right whitespace-nowrap font-mono font-bold text-slate-900 dark:text-slate-100">
@@ -3952,6 +4126,29 @@
         document.getElementById('startDateInput').value = parts.dateISO;
         document.getElementById('startHourOfDay').value = parts.hourOfDay;
 
+        const origStartH = Number.isFinite(Number(t.originalStartHour)) ? Number(t.originalStartHour) : t.startHour;
+        const origFmt = formatShutdownTime(origStartH);
+        const origBar = document.getElementById('modalOriginalDateBar');
+        const origTxt = document.getElementById('modalOriginalDateText');
+        const origBadge = document.getElementById('modalOriginalShiftBadge');
+        const restoreBtn = document.getElementById('modalRestoreOrigDateBtn');
+        if (origBar && origTxt) {
+          origBar.classList.remove('hidden');
+          origTxt.textContent = origFmt.label;
+          const cpmNode = lastCpmResult?.enrichedMap.get(t.id);
+          const effStartH = cpmNode ? cpmNode.es : t.startHour;
+          const diffH = Math.round((effStartH - origStartH) * 10) / 10;
+          const diffD = Math.floor(effStartH / 24) - Math.floor(origStartH / 24);
+          if (diffH !== 0) {
+            origBadge.textContent = diffD > 0 ? `+${diffD}d (${diffH > 0 ? '+' : ''}${diffH}u)` : `${diffH > 0 ? '+' : ''}${diffH}u`;
+            origBadge.classList.remove('hidden');
+            restoreBtn.classList.remove('hidden');
+          } else {
+            origBadge.classList.add('hidden');
+            restoreBtn.classList.add('hidden');
+          }
+        }
+
         document.getElementById('durationHours').value = t.duration;
         document.getElementById('execStatus').value = t.status;
         document.getElementById('progressPct').value = t.progress;
@@ -3976,6 +4173,7 @@
         document.getElementById('progressLabel').textContent = '0%';
         document.getElementById('manualCriticalSelect').value = 'AUTO';
         document.getElementById('modalContractorCalHint').textContent = '';
+        document.getElementById('modalOriginalDateBar')?.classList.add('hidden');
         if (multiCb) multiCb.checked = false;
         renderMultiPredecessorUI();
         delBtn.classList.add('hidden');
@@ -4045,6 +4243,7 @@
         predecessorId: candidatePredIds[0] || '',
         predecessorIds: candidatePredIds,
         startHour,
+        originalStartHour: existing && Number.isFinite(Number(existing.originalStartHour)) ? Number(existing.originalStartHour) : startHour,
         duration: Math.max(1, Math.round(Number(document.getElementById('durationHours').value) || 1)),
         status: document.getElementById('execStatus').value,
         progress: Number(document.getElementById('progressPct').value),
@@ -4094,7 +4293,51 @@
       const con = document.getElementById('contractorFilter')?.value || 'ALL';
       const ptw = document.getElementById('ptwFilter')?.value || 'ALL';
       const crit = Boolean(document.getElementById('onlyCriticalCheckbox')?.checked);
-      return Boolean(q) || Boolean(dt) || ord !== 'ALL' || con !== 'ALL' || ptw !== 'ALL' || crit;
+      return Boolean(q) || Boolean(dt) || ord !== 'ALL' || con !== 'ALL' || ptw !== 'ALL' || crit || onlyShiftedDayFilterActive;
+    }
+
+    let onlyShiftedDayFilterActive = false;
+
+    function toggleOnlyShiftedFilter() {
+      onlyShiftedDayFilterActive = !onlyShiftedDayFilterActive;
+      const btn = document.getElementById('quickFilterShiftedBtn');
+      const lbl = document.getElementById('quickFilterShiftedLabel');
+      if (btn && lbl) {
+        if (onlyShiftedDayFilterActive) {
+          btn.className = 'px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-[#95D600] text-white dark:text-[#00323C] text-xs font-extrabold shadow-sm transition-colors flex items-center gap-1.5';
+          lbl.textContent = 'Toon alle taken';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm transition-colors flex items-center gap-1.5';
+          lbl.textContent = 'Filter doorgeschoven taken';
+        }
+      }
+      renderAll();
+    }
+
+    function restoreTaskOriginalDateInModal() {
+      const id = document.getElementById('taskId').value;
+      if (!id) return;
+      const t = tasks.find(x => x.id === id);
+      if (!t || !Number.isFinite(Number(t.originalStartHour))) return;
+      const parts = hourToDateParts(Number(t.originalStartHour));
+      document.getElementById('startDateInput').value = parts.dateISO;
+      document.getElementById('startHourOfDay').value = parts.hourOfDay;
+      showToast('Oorspronkelijke datum en tijd ingevuld — klik op Taak Opslaan om te bevestigen');
+    }
+
+    function commitCurrentAsOriginalBaseline() {
+      if (!canCurrentUserEdit()) {
+        showToast('Alleen-lezen modus: basislijn kan niet worden gewijzigd', true);
+        return;
+      }
+      const cpm = lastCpmResult || calculateCriticalPath();
+      tasks.forEach(t => {
+        const node = cpm.enrichedMap.get(t.id);
+        t.originalStartHour = node ? node.es : t.startHour;
+      });
+      saveTasks();
+      renderAll();
+      showToast('Huidige planning vastgelegd als nieuwe oorspronkelijke basislijn');
     }
 
     function clearAllFilters() {
@@ -4105,6 +4348,13 @@
       document.getElementById('contractorFilter').value = 'ALL';
       document.getElementById('ptwFilter').value = 'ALL';
       document.getElementById('onlyCriticalCheckbox').checked = false;
+      onlyShiftedDayFilterActive = false;
+      const btn = document.getElementById('quickFilterShiftedBtn');
+      const lbl = document.getElementById('quickFilterShiftedLabel');
+      if (btn && lbl) {
+        btn.className = 'px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm transition-colors flex items-center gap-1.5';
+        lbl.textContent = 'Filter doorgeschoven taken';
+      }
       renderAll();
       showToast('Alle filters gewist');
     }
@@ -5094,6 +5344,9 @@
           'Kalender (d/wk)': Number(t.calendarInfo.daysPerWeek),
           'Kalender (u/dag)': Number(t.calendarInfo.hoursPerDay),
           'Voorganger': predWo,
+          'Oorspronkelijke Start': (() => { const o = formatShutdownTime(t.originalStartHour); return `${o.dateISO} ${o.hh}`; })(),
+          'Verschuiving (dagen)': Number(t.dayShiftCount || 0),
+          'Verschuiving (uren)': Number(t.shiftHours || 0),
           'Startdatum': sFmt.dateISO,
           'Startuur': sFmt.hh,
           'Duur (actief u)': activeDur,
@@ -5112,7 +5365,7 @@
       wsTasks['!cols'] = [
         { wch: 12 }, { wch: 20 }, { wch: 13 }, { wch: 10 }, { wch: 34 }, { wch: 40 },
         { wch: 20 }, { wch: 13 }, { wch: 12 }, { wch: 20 }, { wch: 14 },
-        { wch: 14 }, { wch: 15 }, { wch: 13 }, { wch: 10 }, { wch: 16 },
+        { wch: 14 }, { wch: 15 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 13 }, { wch: 10 }, { wch: 16 },
         { wch: 14 }, { wch: 22 }, { wch: 18 }, { wch: 12 }, { wch: 16 },
         { wch: 24 }, { wch: 14 }, { wch: 16 }
       ];
