@@ -159,7 +159,7 @@
 <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-[#95D600] selection:text-[#00424F]">
 
   <!-- TOP CONTROL BAR (STRAKKE TWEE-ZONE LAYOUT) -->
-  <header class="sticky top-0 z-40 bg-[#00424F] border-b border-[#95D600]/35 shadow-md">
+  <header class="relative md:sticky md:top-0 z-[60] bg-[#00424F] border-b border-[#95D600]/35 shadow-md">
     <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-2.5 space-y-2.5">
       <!-- Bovenste rij: Links PreZero logo + "LW Planner" + actief project | Rechts Projectwisselaar + Account status -->
       <div class="flex flex-wrap items-center justify-between gap-3">
@@ -196,10 +196,10 @@
         </div>
 
         <!-- Rechts op rij 1: Project-selectie + Projecten beheer + Live account status -->
-        <div class="flex flex-wrap items-center gap-2">
-          <div id="projectSwitcherWrap" class="inline-flex items-center gap-1 bg-[#002E37] p-1 rounded-xl border border-[#95D600]/35 max-w-full">
+        <div class="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto justify-between sm:justify-end">
+          <div id="projectSwitcherWrap" class="inline-flex items-center gap-1 bg-[#002E37] p-1 rounded-xl border border-[#95D600]/35 min-w-0 flex-1 sm:flex-initial">
             <span class="pl-2 text-[11px] font-bold text-[#95D600] hidden md:inline"><i class="fa-solid fa-folder-open mr-1"></i>Project:</span>
-            <select id="activeProjectSelect" onchange="switchActiveProject(this.value)" title="Wissel tussen geautoriseerde projecten" class="clean-select h-8 pl-2 pr-7 rounded-lg bg-transparent hover:bg-[#065768]/60 text-white text-xs font-bold outline-none cursor-pointer transition-colors max-w-[155px] sm:max-w-[210px] truncate">
+            <select id="activeProjectSelect" onchange="switchActiveProject(this.value)" title="Wissel tussen geautoriseerde projecten" class="clean-select h-8 pl-2 pr-6 rounded-lg bg-transparent hover:bg-[#065768]/60 text-white text-xs font-bold outline-none cursor-pointer transition-colors w-full sm:max-w-[210px] truncate">
               <option value="sto_turnaround_2026">Turnaround 2026 (Standaard)</option>
             </select>
             <button type="button" id="headerNewProjectBtn" onclick="openCloudSettingsModal(true)" title="Nieuw project aanmaken of rechten per project beheren" class="hidden h-8 px-2 sm:px-2.5 rounded-lg bg-[#95D600] hover:bg-[#82BC00] text-[#00323C] text-xs font-extrabold items-center gap-1.5 shadow-sm transition-colors shrink-0">
@@ -208,9 +208,9 @@
             </button>
           </div>
 
-          <button id="cloudStatusBtn" onclick="openCloudSettingsModal()" title="Firebase Cloud Sync &amp; Team-toegang beheren" class="flex items-center gap-2 h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl text-xs font-bold transition-all border shadow-sm bg-[#002E37] hover:bg-[#065768] text-white border-[#95D600]/35 shrink-0">
+          <button id="cloudStatusBtn" onclick="openCloudSettingsModal()" title="Firebase Cloud Sync &amp; Team-toegang beheren" class="flex items-center gap-1.5 h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl text-xs font-bold transition-all border shadow-sm bg-[#002E37] hover:bg-[#065768] text-white border-[#95D600]/35 shrink-0">
             <span id="cloudStatusDot" class="h-2.5 w-2.5 rounded-full bg-slate-400"></span>
-            <span id="cloudStatusLabel" class="max-w-[115px] sm:max-w-none truncate">Lokaal (Offline)</span>
+            <span id="cloudStatusLabel" class="max-w-[92px] sm:max-w-none truncate">Lokaal (Offline)</span>
           </button>
         </div>
       </div>
@@ -3382,7 +3382,7 @@
           const effWidth = Math.max(task.duration * getGanttHourWidthPx(), 36);
 
           const barBgClass = isCritHighlight
-            ? 'critical-path-bar border-2 border-red-300 text-white z-20'
+            ? 'critical-path-bar border-2 border-red-300 text-white z-[12]'
             : `${cStyle.bg} border border-white/20 text-white ${isDimmed ? 'opacity-60 hover:opacity-95' : 'opacity-95'} z-10`;
 
           const conflictClass = (task.hasConflict || isOverlapHighlighted) ? 'conflict-ring' : '';
@@ -3422,7 +3422,7 @@
 
           return `
             <div style="height: ${getGanttRowHeightPx()}px" class="flex border-b border-slate-200/80 dark:border-slate-800/80 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors group">
-              <div style="width: ${leftColWidth}px" class="sticky left-0 z-[45] shrink-0 shadow-[4px_0_12px_-2px_rgba(0,0,0,0.35)] ${rowLeftBg} ${isMobileGantt ? 'pr-2 pl-1.5 py-1.5 gap-1.5' : 'pr-3 pl-2 py-2 gap-2'} border-r border-slate-200 dark:border-slate-800 flex items-center">
+              <div style="width: ${leftColWidth}px" class="sticky left-0 z-[25] shrink-0 shadow-[4px_0_12px_-2px_rgba(0,0,0,0.35)] ${rowLeftBg} ${isMobileGantt ? 'pr-2 pl-1.5 py-1.5 gap-1.5' : 'pr-3 pl-2 py-2 gap-2'} border-r border-slate-200 dark:border-slate-800 flex items-center">
                 <!-- Selectievakje + 1-klik Rode Draad vlam-knop -->
                 <div onclick="event.stopPropagation()" class="flex ${isMobileGantt ? 'flex-col' : 'items-center'} gap-1 shrink-0">
                   <label title="${selectWholeOrderMode ? 'Selecteer volledige SAP-order ' + escapeHTML(task.woNumber) : 'Selecteer deze taak'}" class="flex items-center justify-center ${isMobileGantt ? 'w-5 h-5' : 'w-5 h-7'} cursor-pointer">
@@ -3524,7 +3524,7 @@
             <div id="ganttNowMarkerLine"
                  style="left: ${nowLeftPx}px; height: ${totalRowsHeight}px; top: 0;"
                  title="Huidig tijdstip (${nowTimeStr})"
-                 class="absolute w-0.5 bg-[#95D600] shadow-[0_0_10px_#95D600] pointer-events-none z-[28]">
+                 class="absolute w-0.5 bg-[#95D600] shadow-[0_0_10px_#95D600] pointer-events-none z-[18]">
               <div class="sticky top-0 -translate-x-1/2 px-1.5 py-0.5 rounded-b-md bg-[#95D600] text-[#00323C] font-mono text-[9px] font-extrabold shadow-md whitespace-nowrap">
                 NU ${nowTimeStr}
               </div>
@@ -3539,7 +3539,7 @@
                  width="${timelineWidth}"
                  height="${totalRowsHeight}"
                  style="left: ${leftColWidth}px; top: 0;"
-                 class="absolute pointer-events-none z-[22] overflow-visible">
+                 class="absolute pointer-events-none z-[15] overflow-visible">
               ${svgContent}
             </svg>
             ${rowsHTML}
@@ -3549,8 +3549,8 @@
 
       container.innerHTML = `
         <div style="min-width: ${leftColWidth + timelineWidth}px">
-          <div class="flex sticky top-0 z-[48] border-b border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-[#00424F]">
-            <div style="width: ${leftColWidth}px" class="sticky left-0 z-[50] shrink-0 shadow-[4px_0_12px_-2px_rgba(0,0,0,0.35)] pr-3.5 pl-2.5 py-2 bg-slate-100 dark:bg-[#00424F] border-r border-slate-300 dark:border-slate-700 flex items-center justify-between gap-2">
+          <div class="flex sticky top-0 z-[30] border-b border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-[#00424F]">
+            <div style="width: ${leftColWidth}px" class="sticky left-0 z-[35] shrink-0 shadow-[4px_0_12px_-2px_rgba(0,0,0,0.35)] pr-3.5 pl-2.5 py-2 bg-slate-100 dark:bg-[#00424F] border-r border-slate-300 dark:border-slate-700 flex items-center justify-between gap-2">
               <label class="flex items-center gap-1.5 cursor-pointer select-none min-w-0" title="Selecteer of deselecteer alle zichtbare orders/taken in de Gantt">
                 <span class="flex items-center justify-center w-5 shrink-0">
                   <input type="checkbox"
