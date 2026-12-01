@@ -5788,7 +5788,8 @@
 
     function isSuperAdminEmail(email) {
       const clean = String(email || '').trim().toLowerCase();
-      return SUPER_ADMIN_EMAILS.includes(clean);
+      if (!clean) return false;
+      return SUPER_ADMIN_EMAILS.some(admin => admin.trim().toLowerCase() === clean);
     }
 
     function slugifyProjectId(name) {
@@ -5857,12 +5858,13 @@
 
     function canCurrentUserEdit() {
       if (!fbAuth || !fbUser) return true;
+      if (isSuperAdminEmail(fbUser.email)) return true;
       return fbCurrentUserRole === 'admin' || fbCurrentUserRole === 'editor';
     }
 
     function canCurrentUserManageRoles() {
       if (!fbAuth || !fbUser) return false;
-      return fbCurrentUserRole === 'admin' || isSuperAdminEmail(fbUser.email);
+      return isSuperAdminEmail(fbUser.email) || fbCurrentUserRole === 'admin';
     }
 
     function recomputeCurrentUserRole() {
@@ -6089,7 +6091,7 @@
     }
 
     async function createNewProjectFromModal() {
-      if (!canCurrentUserManageRoles() || !fbDb) return;
+      if (!canCurrentUserManageRoles() || !fbDb || !fbUser) return;
       const inp = document.getElementById('newProjectNameInput');
       const rawName = (inp?.value || '').trim();
       if (!rawName) {
@@ -6097,21 +6099,39 @@
         return;
       }
       const newId = slugifyProjectId(rawName);
+      const cleanOwnerEmail = String(fbUser.email || '').trim().toLowerCase();
+      const ownerKey = emailToFirebaseKey(cleanOwnerEmail);
+      const nowTs = Date.now();
+      const projMeta = {
+        id: newId,
+        name: rawName,
+        createdBy: cleanOwnerEmail,
+        createdAt: nowTs
+      };
+      const ownerRoleRecord = {
+        email: cleanOwnerEmail,
+        role: 'admin',
+        updatedBy: cleanOwnerEmail,
+        updatedAt: nowTs
+      };
+
       try {
-        await fbDb.ref(`sto_projects/${newId}`).set({
-          id: newId,
-          name: rawName,
-          createdBy: fbUser.email,
-          createdAt: Date.now()
-        });
+        await fbDb.ref(`sto_projects/${newId}`).set(projMeta);
+        await fbDb.ref(`sto_project_roles/${newId}/${ownerKey}`).set(ownerRoleRecord);
+
+        // Werk lokale cache direct bij vóór het wisselen zodat het nieuwe project meteen beschikbaar is
+        fbProjectsMap[newId] = projMeta;
+        if (!fbProjectRolesMap[newId]) fbProjectRolesMap[newId] = {};
+        fbProjectRolesMap[newId][ownerKey] = ownerRoleRecord;
+
         inp.value = '';
         fbManageRoleProjectId = newId;
         switchActiveProject(newId);
         renderRoleManagerList();
         showToast(`Nieuw project "${rawName}" aangemaakt en geopend`);
       } catch (err) {
-        console.error(err);
-        showToast('Kon project niet aanmaken: controleer Firebase Rules op sto_projects', true);
+        console.error('Fout bij aanmaken project:', err);
+        showToast('Kon project niet aanmaken: ' + (err?.message || 'controleer Firebase Rules op sto_projects'), true);
       }
     }
 
@@ -6701,23 +6721,31 @@
 
       const isAdmin = isSuperAdminEmail(fbUser.email);
 
-      // Stap 1: Controleer e-mailverificatie voor niet-beheerders (Row-Level Security vereist email_verified == true)
-      if (!isAdmin && !fbUser.emailVerified) {
-        blockUnauthorizedOrUnverifiedAccount(
-          `<strong>E-mailadres nog niet geverifieerd (${escapeHTML(fbUser.email)}):</strong> Om toegang te krijgen tot de planning moet je e-mailadres eerst geverifieerd zijn.`,
-          true
-        );
-        return;
-      }
+      // Toegang wordt per project gecontroleerd via Row-Level Security (sto_project_roles)
 
       if (isAdmin) {
+        const cleanOwnerEmail = String(fbUser.email || '').trim().toLowerCase();
+        const ownerKey = emailToFirebaseKey(cleanOwnerEmail);
+
         // Eigenaar leest de volledige projectlijst en projectrechten
         fbProjectsRef = fbDb.ref('sto_projects');
         fbProjectsRef.on('value', (snap) => {
           fbProjectsMap = snap.val() || {};
+          // Zorg dat eigenaar op elk project ook expliciet in sto_project_roles staat geregistreerd
+          Object.keys(fbProjectsMap).forEach(pid => {
+            if (!fbProjectRolesMap[pid] || !fbProjectRolesMap[pid][ownerKey]) {
+              fbDb.ref(`sto_project_roles/${pid}/${ownerKey}`).set({
+                email: cleanOwnerEmail,
+                role: 'admin',
+                updatedBy: cleanOwnerEmail,
+                updatedAt: Date.now()
+              }).catch(() => {});
+            }
+          });
           handleProjectsOrRolesUpdated();
         }, (err) => {
           console.warn('Kon sto_projects niet lezen:', err);
+          showToast('Firebase leesfout op sto_projects: controleer Database Rules', true);
         });
 
         fbProjectRolesRef = fbDb.ref('sto_project_roles');
