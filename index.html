@@ -3923,12 +3923,15 @@
 
       const minStart = Math.min(...filtered.map(t => t.startHour));
       const maxEnd = Math.max(...filtered.map(t => t.ef));
+      const totalActiveWorkHours = Math.round(filtered.reduce((s, t) => s + (Number(t.duration) || 0), 0) * 10) / 10;
+      const totalLeadTimeHours = Math.max(0, Math.round((maxEnd - minStart) * 10) / 10);
+
       const revList = Array.from(new Set(filtered.map(t => t.revisie).filter(Boolean)));
       const projectTitle = revList.length === 1
         ? `TS ${revList[0]} - Shutdown & Turnaround Planning`
         : `STO Turnaround Planning (${new Set(filtered.map(t => t.woNumber)).size} orders)`;
 
-      // Rij 1: Projectsamenvatting (zoals rij 1 in MS Project)
+      // Rij 1: Projectsamenvatting — Duur = som actieve werkuren, Doorlooptijd = totale verstreken tijd (incl. wachttijd)
       rows.push({
         rowType: 'project',
         pdfId: nextId++,
@@ -3936,7 +3939,8 @@
         ptwStatus: '',
         woDisplay: '',
         title: projectTitle,
-        duration: Math.round((maxEnd - minStart) * 10) / 10,
+        duration: totalActiveWorkHours,
+        leadTime: totalLeadTimeHours,
         startHour: minStart,
         endHour: maxEnd,
         contractor: '',
@@ -3975,6 +3979,8 @@
         if (hasDistinctOrderHeader) {
           const ordStart = Math.min(...items.map(x => x.startHour));
           const ordEnd = Math.max(...items.map(x => x.ef));
+          const ordActiveWork = Math.round(items.reduce((s, x) => s + (Number(x.duration) || 0), 0) * 10) / 10;
+          const ordLeadTime = Math.max(0, Math.round((ordEnd - ordStart) * 10) / 10);
           const ordProg = Math.round(items.reduce((s, x) => s + (x.progress || 0), 0) / items.length);
           const headerTitle = first.orderDescription
             ? `${first.orderDescription}${first.tag ? ' (' + first.tag + ')' : ''}`
@@ -3987,7 +3993,8 @@
             ptwStatus: '',
             woDisplay: ordNum,
             title: headerTitle,
-            duration: Math.round((ordEnd - ordStart) * 10) / 10,
+            duration: ordActiveWork,
+            leadTime: ordLeadTime,
             startHour: ordStart,
             endHour: ordEnd,
             contractor: '',
@@ -4002,6 +4009,8 @@
         items.forEach(t => {
           const assignedId = nextId++;
           taskIdToPdfId.set(t.id, assignedId);
+          const activeDur = Math.round(t.duration * 10) / 10;
+          const taskLeadTime = Math.max(activeDur, Math.round((t.ef - t.startHour) * 10) / 10);
           rows.push({
             rowType: 'task',
             pdfId: assignedId,
@@ -4009,7 +4018,8 @@
             ptwStatus: t.ptwStatus || 'Niet gestart',
             woDisplay: t.actNumber ? `${t.woNumber}/${t.actNumber}` : t.woNumber,
             title: t.name,
-            duration: Math.round(t.duration * 10) / 10,
+            duration: activeDur,
+            leadTime: taskLeadTime,
             startHour: t.startHour,
             endHour: t.startHour + t.duration,
             effStartHour: t.es,
@@ -4103,16 +4113,17 @@
       const fontSizeRow = isA3 ? 6.2 : 7.4;
       const fontSizeHeader = isA3 ? 6.6 : 7.8;
 
-      // Kolomdefinities links (exact geïnspireerd op MS Project: Id, WVG, WO, Taaknaam, Duur, Begindatum, Einddatum, Resourcenamen, Voorafgaande)
+      // Kolomdefinities links: Duur (actieve uitvoeringstijd) én Doorlooptijd (totale verstreken tijd incl. wachttijden)
       const cols = [
         { key: 'id', label: 'Id', w: Math.round(26 * scale), align: 'right' },
         { key: 'wvg', label: 'WVG', w: Math.round(44 * scale), align: 'left' },
         { key: 'wo', label: 'WO / Act.', w: Math.round(68 * scale), align: 'left' },
-        { key: 'name', label: 'Taaknaam', w: Math.round(255 * scale), align: 'left' },
+        { key: 'name', label: 'Taaknaam', w: Math.round(240 * scale), align: 'left' },
         { key: 'dur', label: 'Duur', w: Math.round(46 * scale), align: 'right' },
-        { key: 'start', label: 'Begindatum', w: Math.round(92 * scale), align: 'left' },
-        { key: 'end', label: 'Einddatum', w: Math.round(92 * scale), align: 'left' },
-        { key: 'res', label: 'Resourcenamen', w: Math.round(84 * scale), align: 'left' },
+        { key: 'lead', label: 'Doorlooptijd', w: Math.round(58 * scale), align: 'right' },
+        { key: 'start', label: 'Begindatum', w: Math.round(90 * scale), align: 'left' },
+        { key: 'end', label: 'Einddatum', w: Math.round(90 * scale), align: 'left' },
+        { key: 'res', label: 'Resourcenamen', w: Math.round(82 * scale), align: 'left' },
         { key: 'pred', label: 'Voorafg.', w: Math.round(46 * scale), align: 'left' }
       ];
       const tableWidth = cols.reduce((s, c) => s + c.w, 0);
@@ -4374,6 +4385,9 @@
             } else if (col.key === 'dur') {
               const durStr = `${String(row.duration).replace('.', ',')} uur`;
               doc.text(fitTextToWidth(doc, durStr, availW), cx + col.w - pad, yText, { align: 'right' });
+            } else if (col.key === 'lead') {
+              const leadStr = `${String(row.leadTime).replace('.', ',')} uur`;
+              doc.text(fitTextToWidth(doc, leadStr, availW), cx + col.w - pad, yText, { align: 'right' });
             } else if (col.key === 'start') {
               const sStr = formatMsProjectDateTime(row.startHour);
               doc.text(fitTextToWidth(doc, sStr, availW), cx + pad, yText);
@@ -4656,10 +4670,18 @@
 
       const activeFilter = isAnyFilterActive();
 
+      const minFilterStart = Math.min(...filtered.map(x => x.startHour));
+      const maxFilterEnd = Math.max(...filtered.map(x => x.ef));
+      const totalActiveDurHours = Math.round(filtered.reduce((s, x) => s + Number(x.duration || 0), 0) * 10) / 10;
+      const totalElapsedLeadHours = Math.max(0, Math.round((maxFilterEnd - minFilterStart) * 10) / 10);
+
       // Tabblad 1: Gefilterde Taken / Activiteiten Planning
       const taskRows = filtered.map(t => {
         const sFmt = formatShutdownTime(t.startHour);
         const eFmt = formatShutdownTime(t.ef);
+        const activeDur = Number(t.duration) || 0;
+        const elapsedLead = Math.max(activeDur, Math.round((t.ef - t.startHour) * 10) / 10);
+        const waitingHours = Math.max(0, Math.round((elapsedLead - activeDur) * 10) / 10);
         const predWo = getTaskPredecessorIds(t)
           .filter(pid => cpm.enrichedMap.has(pid))
           .map(pid => {
@@ -4684,7 +4706,9 @@
           'Voorganger': predWo,
           'Startdatum': sFmt.dateISO,
           'Startuur': sFmt.hh,
-          'Doorlooptijd (u)': Number(t.duration),
+          'Duur (actief u)': activeDur,
+          'Wachttijd (u)': waitingHours,
+          'Totale Doorlooptijd (u)': elapsedLead,
           'Effectief Einde': `${eFmt.dateISO} ${eFmt.hh}`,
           'Speling (u)': Number(t.slack),
           'PTW / Vergunning': t.ptwNumber,
@@ -4696,10 +4720,11 @@
 
       const wsTasks = XLSX.utils.json_to_sheet(taskRows);
       wsTasks['!cols'] = [
-        { wch: 12 }, { wch: 13 }, { wch: 10 }, { wch: 34 }, { wch: 40 },
+        { wch: 12 }, { wch: 20 }, { wch: 13 }, { wch: 10 }, { wch: 34 }, { wch: 40 },
         { wch: 20 }, { wch: 13 }, { wch: 12 }, { wch: 20 }, { wch: 14 },
-        { wch: 14 }, { wch: 15 }, { wch: 13 }, { wch: 10 }, { wch: 15 },
-        { wch: 18 }, { wch: 12 }, { wch: 16 }, { wch: 24 }, { wch: 14 }, { wch: 16 }
+        { wch: 14 }, { wch: 15 }, { wch: 13 }, { wch: 10 }, { wch: 16 },
+        { wch: 14 }, { wch: 22 }, { wch: 18 }, { wch: 12 }, { wch: 16 },
+        { wch: 24 }, { wch: 14 }, { wch: 16 }
       ];
 
       // Tabblad 2: Samenvatting per SAP Order (uitsluitend van de gefilterde selectie)
@@ -4714,7 +4739,9 @@
       const orderSummaryRows = Array.from(orderGroups.entries()).map(([ordNum, items]) => {
         const minStart = Math.min(...items.map(x => x.startHour));
         const maxEnd = Math.max(...items.map(x => x.ef));
-        const totalHrs = items.reduce((s, x) => s + Number(x.duration || 0), 0);
+        const activeHrs = Math.round(items.reduce((s, x) => s + Number(x.duration || 0), 0) * 10) / 10;
+        const leadHrs = Math.max(0, Math.round((maxEnd - minStart) * 10) / 10);
+        const waitHrs = Math.max(0, Math.round((leadHrs - activeHrs) * 10) / 10);
         const avgProg = Math.round(items.reduce((s, x) => s + Number(x.progress || 0), 0) / items.length);
         return {
           'SAP Order': ordNum,
@@ -4723,7 +4750,9 @@
           'Melding': items[0].melding || '',
           'Revisie': items[0].revisie || '',
           'Aantal Taken (in filter)': items.length,
-          'Totaal Uren': totalHrs,
+          'Duur — Actieve Werkuren (u)': activeHrs,
+          'Wachttijd tussen taken (u)': waitHrs,
+          'Totale Doorlooptijd (u)': leadHrs,
           'Eerste Start': `${formatShutdownTime(minStart).dateISO} ${formatShutdownTime(minStart).hh}`,
           'Laatste Einde': `${formatShutdownTime(maxEnd).dateISO} ${formatShutdownTime(maxEnd).hh}`,
           'Bevat Rode Draad': items.some(x => x.isCritical) ? 'JA' : 'NEE',
@@ -4731,17 +4760,37 @@
         };
       });
 
+      // Voeg totaalregel onderaan Orders_Samenvatting toe
+      orderSummaryRows.push({
+        'SAP Order': 'TOTAAL SELECTIE',
+        'Hoofdomschrijving Order': `Gehele selectie (${orderGroups.size} orders, ${filtered.length} taken)`,
+        'Functieplaats': '',
+        'Melding': '',
+        'Revisie': '',
+        'Aantal Taken (in filter)': filtered.length,
+        'Duur — Actieve Werkuren (u)': totalActiveDurHours,
+        'Wachttijd tussen taken (u)': Math.max(0, Math.round((totalElapsedLeadHours - totalActiveDurHours) * 10) / 10),
+        'Totale Doorlooptijd (u)': totalElapsedLeadHours,
+        'Eerste Start': `${formatShutdownTime(minFilterStart).dateISO} ${formatShutdownTime(minFilterStart).hh}`,
+        'Laatste Einde': `${formatShutdownTime(maxFilterEnd).dateISO} ${formatShutdownTime(maxFilterEnd).hh}`,
+        'Bevat Rode Draad': filtered.some(x => x.isCritical) ? 'JA' : 'NEE',
+        'Gem. Voortgang (%)': Math.round(filtered.reduce((s, x) => s + Number(x.progress || 0), 0) / filtered.length)
+      });
+
       const wsOrders = XLSX.utils.json_to_sheet(orderSummaryRows);
       wsOrders['!cols'] = [
-        { wch: 14 }, { wch: 38 }, { wch: 20 }, { wch: 14 }, { wch: 12 },
-        { wch: 22 }, { wch: 13 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 }
+        { wch: 16 }, { wch: 38 }, { wch: 20 }, { wch: 14 }, { wch: 12 },
+        { wch: 22 }, { wch: 24 }, { wch: 22 }, { wch: 22 }, { wch: 18 },
+        { wch: 18 }, { wch: 18 }, { wch: 18 }
       ];
 
-      // Tabblad 3: Filterverantwoording
+      // Tabblad 3: Filterverantwoording & Tijddefinities
       const filterInfoRows = [
         { 'Parameter': 'Exportstatus', 'Waarde': activeFilter ? 'GEFILTERDE SELECTIE' : 'VOLLEDIGE PLANNING' },
         { 'Parameter': 'Geëxporteerde taken', 'Waarde': `${filtered.length} van ${tasks.length}` },
         { 'Parameter': 'Geëxporteerde SAP-orders', 'Waarde': `${orderGroups.size}` },
+        { 'Parameter': 'Totale Actieve Duur (som werkuren)', 'Waarde': `${totalActiveDurHours} uur` },
+        { 'Parameter': 'Totale Doorlooptijd (begin t/m eind incl. wachttijd)', 'Waarde': `${totalElapsedLeadHours} uur (${(totalElapsedLeadHours / 24).toFixed(1)} dagen)` },
         { 'Parameter': 'Zoekveld', 'Waarde': document.getElementById('searchInput').value.trim() || '(geen)' },
         { 'Parameter': 'SAP Order filter', 'Waarde': document.getElementById('orderFilter').value },
         { 'Parameter': 'Contractor filter', 'Waarde': document.getElementById('contractorFilter').value },
@@ -4787,7 +4836,8 @@
         'Kalender_Uren_Per_Dag',
         'Startdatum',
         'Startuur',
-        'Doorlooptijd_Uren',
+        'Duur_Actief_Uren',
+        'Totale_Doorlooptijd_Uren',
         'Effectief_Einde',
         'Speling_Uren',
         'PTW_Status',
@@ -4798,6 +4848,7 @@
       const rows = filtered.map(t => {
         const sFmt = formatShutdownTime(t.startHour);
         const eFmt = formatShutdownTime(t.ef);
+        const leadHrs = Math.max(Number(t.duration) || 0, Math.round((t.ef - t.startHour) * 10) / 10);
         return [
           t.isCritical ? 'JA' : 'NEE',
           csvEscape(t.woNumber),
@@ -4811,6 +4862,7 @@
           csvEscape(sFmt.dateISO),
           csvEscape(sFmt.hh),
           t.duration,
+          leadHrs,
           csvEscape(`${eFmt.dateISO} ${eFmt.hh}`),
           t.slack,
           csvEscape(t.ptwStatus),
