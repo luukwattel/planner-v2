@@ -1145,7 +1145,7 @@
       </div>
 
       <form id="firebaseLoginForm" onsubmit="handleFirebaseEmailLogin(event)" class="p-6 space-y-4">
-        <div id="authErrorBox" class="hidden p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-semibold"></div>
+        <div id="authErrorBox" class="hidden p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-semibold space-y-2"></div>
 
         <div>
           <label for="loginEmailInput" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">E-mailadres *</label>
@@ -6051,15 +6051,15 @@
         const b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
         const jsonStr = decodeURIComponent(escape(atob(b64)));
         const parsed = JSON.parse(jsonStr);
-        if (parsed && parsed.cfg && parsed.cfg.apiKey) {
-          localStorage.setItem(FIREBASE_CFG_KEY, JSON.stringify(parsed.cfg));
+        if (parsed && parsed.cfg && parsed.cfg.projectId === HARDCODED_FIREBASE_CONFIG.projectId) {
           if (parsed.room) {
-            localStorage.setItem(FIREBASE_ROOM_KEY, parsed.room);
+            const safeRoom = String(parsed.room).replace(/[^a-zA-Z0-9_-]/g, '_');
+            if (safeRoom) localStorage.setItem(FIREBASE_ROOM_KEY, safeRoom);
           }
-          // Verwijder de hash uit de adresbalk voor een schone URL
           history.replaceState(null, '', window.location.pathname + window.location.search);
-          return parsed.cfg;
+          return HARDCODED_FIREBASE_CONFIG;
         }
+        history.replaceState(null, '', window.location.pathname + window.location.search);
       } catch (e) {
         console.warn('Kon team-link config niet lezen:', e);
       }
@@ -6647,36 +6647,153 @@
       }
     }
 
+    let fbUserRowListeners = [];
+
+    function clearUserRowListeners() {
+      fbUserRowListeners.forEach(ref => {
+        try { ref.off(); } catch (_) {}
+      });
+      fbUserRowListeners = [];
+    }
+
+    async function blockUnauthorizedOrUnverifiedAccount(reasonHtml, allowResendVerification = false) {
+      const pendingUser = fbUser;
+      const errBox = document.getElementById('authErrorBox');
+      if (errBox) {
+        errBox.innerHTML = `<div>${reasonHtml}</div>` + (allowResendVerification
+          ? `<button type="button" id="resendVerifyEmailBtn" class="mt-2 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold">Verificatie-e-mail opnieuw versturen</button>`
+          : '');
+        errBox.classList.remove('hidden');
+        if (allowResendVerification && pendingUser) {
+          setTimeout(() => {
+            const btn = document.getElementById('resendVerifyEmailBtn');
+            if (btn) {
+              btn.onclick = async () => {
+                try {
+                  await pendingUser.sendEmailVerification();
+                  showToast('Verificatie-e-mail verzonden! Controleer je inbox.');
+                } catch (e) {
+                  showToast('Kon verificatie-e-mail niet versturen: ' + (e.message || ''), true);
+                }
+              };
+            }
+          }, 0);
+        }
+      }
+      clearUserRowListeners();
+      if (fbDbRef) { fbDbRef.off(); fbDbRef = null; }
+      if (fbRolesRef) { fbRolesRef.off(); fbRolesRef = null; }
+      if (fbProjectRolesRef) { fbProjectRolesRef.off(); fbProjectRolesRef = null; }
+      if (fbProjectsRef) { fbProjectsRef.off(); fbProjectsRef = null; }
+      tasks = [];
+      renderAll();
+      if (fbAuth && fbAuth.currentUser) {
+        await fbAuth.signOut();
+      }
+    }
+
     function attachRolesListener() {
       if (!fbDb || !fbUser) return;
       if (fbRolesRef) fbRolesRef.off();
       if (fbProjectRolesRef) fbProjectRolesRef.off();
       if (fbProjectsRef) fbProjectsRef.off();
+      clearUserRowListeners();
 
-      fbProjectsRef = fbDb.ref('sto_projects');
-      fbProjectsRef.on('value', (snap) => {
-        fbProjectsMap = snap.val() || {};
-        handleProjectsOrRolesUpdated();
-      }, (err) => {
-        console.warn('Kon sto_projects niet lezen:', err);
-      });
+      const isAdmin = isSuperAdminEmail(fbUser.email);
 
-      fbProjectRolesRef = fbDb.ref('sto_project_roles');
-      fbProjectRolesRef.on('value', (snap) => {
-        fbProjectRolesMap = snap.val() || {};
-        handleProjectsOrRolesUpdated();
-      }, (err) => {
-        console.warn('Kon sto_project_roles niet lezen:', err);
-      });
+      // Stap 1: Controleer e-mailverificatie voor niet-beheerders (Row-Level Security vereist email_verified == true)
+      if (!isAdmin && !fbUser.emailVerified) {
+        blockUnauthorizedOrUnverifiedAccount(
+          `<strong>E-mailadres nog niet geverifieerd (${escapeHTML(fbUser.email)}):</strong> Om toegang te krijgen tot de planning moet je e-mailadres eerst geverifieerd zijn.`,
+          true
+        );
+        return;
+      }
 
-      fbRolesRef = fbDb.ref('sto_roles');
-      fbRolesRef.on('value', (snap) => {
-        fbLegacyRolesMap = snap.val() || {};
-        handleProjectsOrRolesUpdated();
-      }, (err) => {
-        console.warn('Kon sto_roles niet lezen:', err);
-        handleProjectsOrRolesUpdated();
-      });
+      if (isAdmin) {
+        // Eigenaar leest de volledige projectlijst en projectrechten
+        fbProjectsRef = fbDb.ref('sto_projects');
+        fbProjectsRef.on('value', (snap) => {
+          fbProjectsMap = snap.val() || {};
+          handleProjectsOrRolesUpdated();
+        }, (err) => {
+          console.warn('Kon sto_projects niet lezen:', err);
+        });
+
+        fbProjectRolesRef = fbDb.ref('sto_project_roles');
+        fbProjectRolesRef.on('value', (snap) => {
+          fbProjectRolesMap = snap.val() || {};
+          handleProjectsOrRolesUpdated();
+        }, (err) => {
+          console.warn('Kon sto_project_roles niet lezen:', err);
+        });
+
+        fbRolesRef = fbDb.ref('sto_roles');
+        fbRolesRef.on('value', (snap) => {
+          fbLegacyRolesMap = snap.val() || {};
+          handleProjectsOrRolesUpdated();
+        }, (err) => {
+          console.warn('Kon sto_roles niet lezen:', err);
+          handleProjectsOrRolesUpdated();
+        });
+      } else {
+        // Row-Level Security voor collega's: lees alléén je eigen autorisatie-record (nooit de rollen van andere collega's!)
+        const myKey = emailToFirebaseKey(fbUser.email);
+        fbProjectsMap = {};
+        fbProjectRolesMap = {};
+        fbLegacyRolesMap = {};
+
+        // Controleer eigen toegang op het standaardproject (sto_project_roles/sto_turnaround_2026/<myKey> en legacy sto_roles/<myKey>)
+        const myDefaultProjRoleRef = fbDb.ref(`sto_project_roles/${DEFAULT_PROJECT_ID}/${myKey}`);
+        myDefaultProjRoleRef.on('value', (snap) => {
+          const val = snap.val();
+          if (!fbProjectRolesMap[DEFAULT_PROJECT_ID]) fbProjectRolesMap[DEFAULT_PROJECT_ID] = {};
+          if (val) fbProjectRolesMap[DEFAULT_PROJECT_ID][myKey] = val;
+          else delete fbProjectRolesMap[DEFAULT_PROJECT_ID][myKey];
+          handleProjectsOrRolesUpdated();
+        }, () => {
+          handleProjectsOrRolesUpdated();
+        });
+        fbUserRowListeners.push(myDefaultProjRoleRef);
+
+        const myLegacyRoleRef = fbDb.ref(`sto_roles/${myKey}`);
+        myLegacyRoleRef.on('value', (snap) => {
+          const val = snap.val();
+          if (val) fbLegacyRolesMap[myKey] = val;
+          else delete fbLegacyRolesMap[myKey];
+          handleProjectsOrRolesUpdated();
+        }, () => {
+          handleProjectsOrRolesUpdated();
+        });
+        fbUserRowListeners.push(myLegacyRoleRef);
+
+        // Als de gebruiker via een specifieke project-room binnenkomt, controleer ook daarvan zijn/haar eigen rij
+        if (fbRoomPath && fbRoomPath !== DEFAULT_PROJECT_ID) {
+          const targetPid = fbRoomPath;
+          const myTargetRoleRef = fbDb.ref(`sto_project_roles/${targetPid}/${myKey}`);
+          myTargetRoleRef.on('value', (snap) => {
+            const val = snap.val();
+            if (!fbProjectRolesMap[targetPid]) fbProjectRolesMap[targetPid] = {};
+            if (val) {
+              fbProjectRolesMap[targetPid][myKey] = val;
+              // Haal alleen de metadata op van dit specifieke project waartoe de gebruiker toegang heeft
+              const projMetaRef = fbDb.ref(`sto_projects/${targetPid}`);
+              projMetaRef.once('value').then(pSnap => {
+                if (pSnap.val()) {
+                  fbProjectsMap[targetPid] = pSnap.val();
+                  handleProjectsOrRolesUpdated();
+                }
+              }).catch(() => {});
+            } else {
+              delete fbProjectRolesMap[targetPid][myKey];
+            }
+            handleProjectsOrRolesUpdated();
+          }, () => {
+            handleProjectsOrRolesUpdated();
+          });
+          fbUserRowListeners.push(myTargetRoleRef);
+        }
+      }
     }
 
     function attachRealtimeDatabaseListener() {
@@ -6797,6 +6914,7 @@
               fbProjectsRef.off();
               fbProjectsRef = null;
             }
+            clearUserRowListeners();
             fbCurrentUserRole = 'viewer';
             applyReadOnlyPermissionsUI();
             updateCloudHeaderUI('auth_required');
