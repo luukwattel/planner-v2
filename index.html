@@ -6657,6 +6657,9 @@
           fbDbRef = null;
         }
         tasks = [];
+      } else if (fbUser && fbCurrentUserRole !== 'none' && !fbDbRef) {
+        // Zodra rechten asynchroon zijn binnengekomen, direct de realtime database-koppeling starten
+        attachRealtimeDatabaseListener();
       }
 
       const shortUser = (fbUser?.email || '').split('@')[0];
@@ -6841,10 +6844,10 @@
       fbDbRef.on('value', (snapshot) => {
         const remote = snapshot.val();
         if (!remote || !Array.isArray(remote.tasks)) {
-          // Database voor dit project is nog leeg -> upload alleen voor het standaardproject als deze gebruiker bewerkrechten heeft
+          // Database voor dit project is nog leeg -> alleen de eigenaar initialiseert een lege cloud-ruimte met lokale taken
           if (!initialSnapshotHandled) {
             initialSnapshotHandled = true;
-            if (canCurrentUserEdit() && tasks.length > 0) {
+            if (isSuperAdminEmail(fbUser.email) && tasks.length > 0) {
               pushLocalStateToFirebase(false);
             } else {
               tasks = [];
@@ -6917,6 +6920,7 @@
         fbAuth.onAuthStateChanged((user) => {
           fbUser = user;
           if (user) {
+            fbLastPushedHash = '';
             document.getElementById('authGateModal').classList.add('hidden');
             recomputeCurrentUserRole();
             const shortUser = (user.email || '').split('@')[0];
