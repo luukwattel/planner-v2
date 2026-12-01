@@ -2,7 +2,10 @@
 <html lang="nl" class="dark">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>LW Planner — Shutdown &amp; Turnaround Planner</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -141,6 +144,23 @@
     html:not(.dark) header p {
       color: #CBE0E4 !important;
     }
+    /* Mobiele optimalisaties & touch-friendly weergave */
+    @media (max-width: 767px) {
+      .gantt-scroll {
+        -webkit-overflow-scrolling: touch;
+      }
+      body.mobile-view-active main {
+        padding-bottom: 5.25rem !important;
+      }
+    }
+    body.force-mobile-preview {
+      max-width: 430px;
+      margin: 0 auto;
+      border-left: 2px solid rgba(149, 214, 0, 0.35);
+      border-right: 2px solid rgba(149, 214, 0, 0.35);
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.55);
+      padding-bottom: 5.25rem !important;
+    }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-[#95D600] selection:text-[#00424F]">
@@ -184,20 +204,25 @@
 
         <!-- Rechts op rij 1: Project-selectie + Projecten beheer + Live account status -->
         <div class="flex flex-wrap items-center gap-2">
-          <div id="projectSwitcherWrap" class="inline-flex items-center gap-1.5 bg-[#002E37] p-1 rounded-xl border border-[#95D600]/35">
+          <div id="projectSwitcherWrap" class="inline-flex items-center gap-1 bg-[#002E37] p-1 rounded-xl border border-[#95D600]/35 max-w-full">
             <span class="pl-2 text-[11px] font-bold text-[#95D600] hidden md:inline"><i class="fa-solid fa-folder-open mr-1"></i>Project:</span>
-            <select id="activeProjectSelect" onchange="switchActiveProject(this.value)" title="Wissel tussen geautoriseerde projecten" class="clean-select h-8 pl-2 pr-7 rounded-lg bg-transparent hover:bg-[#065768]/60 text-white text-xs font-bold outline-none cursor-pointer transition-colors max-w-[210px] truncate">
+            <select id="activeProjectSelect" onchange="switchActiveProject(this.value)" title="Wissel tussen geautoriseerde projecten" class="clean-select h-8 pl-2 pr-7 rounded-lg bg-transparent hover:bg-[#065768]/60 text-white text-xs font-bold outline-none cursor-pointer transition-colors max-w-[155px] sm:max-w-[210px] truncate">
               <option value="sto_turnaround_2026">Turnaround 2026 (Standaard)</option>
             </select>
-            <button type="button" id="headerNewProjectBtn" onclick="openCloudSettingsModal(true)" title="Nieuw project aanmaken of rechten per project beheren" class="hidden h-8 px-2.5 rounded-lg bg-[#95D600] hover:bg-[#82BC00] text-[#00323C] text-xs font-extrabold items-center gap-1.5 shadow-sm transition-colors">
+            <button type="button" id="headerNewProjectBtn" onclick="openCloudSettingsModal(true)" title="Nieuw project aanmaken of rechten per project beheren" class="hidden h-8 px-2 sm:px-2.5 rounded-lg bg-[#95D600] hover:bg-[#82BC00] text-[#00323C] text-xs font-extrabold items-center gap-1.5 shadow-sm transition-colors shrink-0">
               <i class="fa-solid fa-folder-plus"></i>
-              <span>Projecten</span>
+              <span class="hidden sm:inline">Projecten</span>
             </button>
           </div>
 
-          <button id="cloudStatusBtn" onclick="openCloudSettingsModal()" title="Firebase Cloud Sync &amp; Team-toegang beheren" class="flex items-center gap-2 h-10 px-3 rounded-xl text-xs font-bold transition-all border shadow-sm bg-[#002E37] hover:bg-[#065768] text-white border-[#95D600]/35">
+          <button id="viewportModeBtn" onclick="toggleViewportDisplayMode()" title="Wissel tussen Mobiele en Desktop weergave" class="flex items-center gap-1.5 h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl text-xs font-bold transition-all border shadow-sm bg-[#002E37] hover:bg-[#065768] text-[#95D600] border-[#95D600]/35 shrink-0">
+            <i id="viewportModeIcon" class="fa-solid fa-mobile-screen-button"></i>
+            <span id="viewportModeLabel" class="hidden sm:inline">Mobiel</span>
+          </button>
+
+          <button id="cloudStatusBtn" onclick="openCloudSettingsModal()" title="Firebase Cloud Sync &amp; Team-toegang beheren" class="flex items-center gap-2 h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl text-xs font-bold transition-all border shadow-sm bg-[#002E37] hover:bg-[#065768] text-white border-[#95D600]/35 shrink-0">
             <span id="cloudStatusDot" class="h-2.5 w-2.5 rounded-full bg-slate-400"></span>
-            <span id="cloudStatusLabel">Lokaal (Offline)</span>
+            <span id="cloudStatusLabel" class="max-w-[115px] sm:max-w-none truncate">Lokaal (Offline)</span>
           </button>
         </div>
       </div>
@@ -296,7 +321,7 @@
   <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
 
     <!-- KPI DASHBOARD HEADER -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+    <section id="kpiDashboardGrid" class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-4">
       <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
         <div class="flex items-start justify-between">
           <div>
@@ -504,8 +529,12 @@
           </button>
         </div>
 
-        <!-- Rechts: Filterstatus badge + Wis filters + Excel + PDF netjes op één lijn -->
-        <div class="flex flex-wrap items-center justify-end gap-2">
+        <!-- Rechts: Mobiele Filter-knop + Filterstatus badge + Wis filters + Excel + PDF -->
+        <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
+          <button type="button" id="mobileFiltersToggleBtn" onclick="toggleMobileFiltersDrawer()" class="md:hidden inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+            <i class="fa-solid fa-sliders text-[#95D600]"></i>
+            <span id="mobileFiltersToggleText">Filters</span>
+          </button>
           <span id="filterActiveSummaryBadge" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/70 text-[11px] font-mono font-bold">
             <i class="fa-solid fa-filter text-[10px]"></i>
             <span id="filterActiveSummaryText">Filter actief</span>
@@ -529,8 +558,8 @@
         </div>
       </div>
 
-      <!-- Rij 2: Strak uitgelijnde Filtervelden in één uniforme grid (incl. Datumfilter) -->
-      <div class="px-4 py-3 bg-slate-50/70 dark:bg-slate-900/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-end">
+      <!-- Rij 2: Strak uitgelijnde Filtervelden in één uniforme grid (incl. Datumfilter, inklapbaar op mobiel) -->
+      <div id="filterFieldsDrawer" class="hidden md:grid px-4 py-3 bg-slate-50/70 dark:bg-slate-900/60 grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-end">
         <!-- Zoekveld (3 kolommen) -->
         <div class="lg:col-span-3">
           <label for="searchInput" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1 ml-0.5">
@@ -723,6 +752,30 @@
     </section>
 
   </main>
+
+  <!-- MOBIELE SNELNAVIGATIE ONDERAAN (ALLEEN OP TELEFOON / MOBIELE MODUS) -->
+  <nav id="mobileBottomNav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#00333D]/95 backdrop-blur-md border-t border-[#95D600]/35 px-2 py-1.5 flex items-center justify-around shadow-2xl" style="padding-bottom: max(0.4rem, env(safe-area-inset-bottom));">
+    <button type="button" onclick="switchView('gantt')" id="mobNav-gantt" class="flex flex-col items-center justify-center py-1 px-2.5 rounded-xl text-[#95D600] font-bold text-[10px] gap-0.5">
+      <i class="fa-solid fa-bars-staggered text-sm"></i>
+      <span>Gantt</span>
+    </button>
+    <button type="button" onclick="switchView('orders')" id="mobNav-orders" class="flex flex-col items-center justify-center py-1 px-2.5 rounded-xl text-slate-300 font-semibold text-[10px] gap-0.5">
+      <i class="fa-solid fa-folder-tree text-sm"></i>
+      <span>Orders</span>
+    </button>
+    <button type="button" onclick="switchView('table')" id="mobNav-table" class="flex flex-col items-center justify-center py-1 px-2.5 rounded-xl text-slate-300 font-semibold text-[10px] gap-0.5">
+      <i class="fa-solid fa-list-check text-sm"></i>
+      <span>Taken</span>
+    </button>
+    <button type="button" onclick="toggleMobileFiltersDrawer()" id="mobNav-filter" class="flex flex-col items-center justify-center py-1 px-2.5 rounded-xl text-slate-300 font-semibold text-[10px] gap-0.5">
+      <i class="fa-solid fa-filter text-sm"></i>
+      <span>Filter</span>
+    </button>
+    <button type="button" id="mobNavNewTaskBtn" onclick="openTaskModal()" class="flex flex-col items-center justify-center py-1 px-3 rounded-xl bg-[#95D600] text-[#00323C] font-extrabold text-[10px] gap-0.5 shadow-sm">
+      <i class="fa-solid fa-plus text-sm"></i>
+      <span>Nieuw</span>
+    </button>
+  </nav>
 
   <!-- MODAL: SAP IW37N ENKEL DOCUMENT IMPORTEREN -->
   <div id="sapImportModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
@@ -3194,11 +3247,12 @@
       lastFilteredGanttTasks = filtered;
       updateGanttBulkBar();
 
+      const isMobileGantt = isCompactMobileViewport();
       const totalDays = cpm.totalDays;
       const viewStartDayIdx = Number.isFinite(cpm.viewStartDayIdx) ? cpm.viewStartDayIdx : 0;
       const viewStartHour = Number.isFinite(cpm.viewStartHour) ? cpm.viewStartHour : 0;
       const timelineWidth = cpm.totalAxisHours * HOUR_WIDTH_PX;
-      const leftColWidth = 384;
+      const leftColWidth = isMobileGantt ? 188 : 384;
 
       let daysHeaderHTML = '';
       let shiftsHeaderHTML = '';
@@ -3304,10 +3358,10 @@
 
           return `
             <div style="height: ${ROW_HEIGHT_PX}px" class="flex border-b border-slate-200/80 dark:border-slate-800/80 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors group">
-              <div style="width: ${leftColWidth}px" class="sticky left-0 z-30 shrink-0 ${rowLeftBg} pr-3 pl-2 py-2 border-r border-slate-200 dark:border-slate-800 flex items-center gap-2">
+              <div style="width: ${leftColWidth}px" class="sticky left-0 z-30 shrink-0 ${rowLeftBg} ${isMobileGantt ? 'pr-2 pl-1.5 py-1.5 gap-1.5' : 'pr-3 pl-2 py-2 gap-2'} border-r border-slate-200 dark:border-slate-800 flex items-center">
                 <!-- Selectievakje + 1-klik Rode Draad vlam-knop -->
-                <div onclick="event.stopPropagation()" class="flex items-center gap-1 shrink-0">
-                  <label title="${selectWholeOrderMode ? 'Selecteer volledige SAP-order ' + escapeHTML(task.woNumber) : 'Selecteer deze taak'}" class="flex items-center justify-center w-5 h-7 cursor-pointer">
+                <div onclick="event.stopPropagation()" class="flex ${isMobileGantt ? 'flex-col' : 'items-center'} gap-1 shrink-0">
+                  <label title="${selectWholeOrderMode ? 'Selecteer volledige SAP-order ' + escapeHTML(task.woNumber) : 'Selecteer deze taak'}" class="flex items-center justify-center ${isMobileGantt ? 'w-5 h-5' : 'w-5 h-7'} cursor-pointer">
                     <input type="checkbox"
                            ${isSelected ? 'checked' : ''}
                            onclick="handleGanttRowSelect(event, '${task.id}', ${rowIdx})"
@@ -3316,47 +3370,43 @@
                   <button type="button"
                           onclick="toggleTaskManualCritical(event, '${task.id}')"
                           title="${task.isCritical ? 'Klik om van Rode Draad af te halen (zet op Parallel)' : 'Klik om handmatig als RODE DRAAD aan te wijzen'}"
-                          class="w-6 h-6 rounded-lg flex items-center justify-center transition-all ${task.isCritical ? 'bg-red-600 text-white shadow-sm shadow-red-600/30 hover:bg-red-700' : 'bg-slate-100 dark:bg-slate-800 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50'}">
-                    <i class="fa-solid fa-fire-flame-curved text-[11px]"></i>
+                          class="${isMobileGantt ? 'w-5 h-5' : 'w-6 h-6'} rounded-lg flex items-center justify-center transition-all ${task.isCritical ? 'bg-red-600 text-white shadow-sm shadow-red-600/30 hover:bg-red-700' : 'bg-slate-100 dark:bg-slate-800 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50'}">
+                    <i class="fa-solid fa-fire-flame-curved ${isMobileGantt ? 'text-[9px]' : 'text-[11px]'}"></i>
                   </button>
                 </div>
 
                 <!-- Klikbare taak-info voor bewerken -->
                 <div onclick="openTaskModal('${task.id}')" class="flex-1 min-w-0 cursor-pointer flex flex-col justify-center">
-                  <div class="flex items-center justify-between gap-1.5">
-                    <div class="flex items-center gap-1.5 min-w-0">
-                      ${task.isCritical ? `<span title="${task.criticalSource === 'manual' ? 'Handmatig op Rode Draad gezet' : 'Automatisch berekend (CPM)'}" class="px-1.5 py-0.2 rounded bg-red-600 text-white text-[9px] font-extrabold tracking-wider shrink-0">${task.criticalSource === 'manual' ? '📌 RODE DRAAD' : 'RODE DRAAD'}</span>` : ''}
-                      ${task.hasConflict ? `<span title="Start ${task.conflictHours}u vóór einde voorganger" class="px-1.5 py-0.2 rounded bg-amber-500 text-slate-950 text-[9px] font-extrabold shrink-0"><i class="fa-solid fa-triangle-exclamation mr-0.5"></i>-${task.conflictHours}u</span>` : ''}
-                      <span class="font-mono font-bold text-xs text-slate-900 dark:text-white shrink-0">${escapeHTML(task.woNumber)}${task.actNumber ? '#' + escapeHTML(task.actNumber) : ''}</span>
-                      <span class="font-mono text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 truncate">${escapeHTML(task.tag)}</span>
-                      ${(task.resolvedPredecessorIds || []).length > 1 ? `<span title="Afhankelijk van ${task.resolvedPredecessorIds.length} voorgangers" class="font-mono text-[9px] font-bold px-1.5 py-0.2 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/30 shrink-0"><i class="fa-solid fa-code-merge mr-0.5"></i>${task.resolvedPredecessorIds.length}</span>` : ''}
+                  <div class="flex items-center justify-between gap-1">
+                    <div class="flex items-center gap-1 min-w-0">
+                      ${task.isCritical ? `<span title="${task.criticalSource === 'manual' ? 'Handmatig op Rode Draad gezet' : 'Automatisch berekend (CPM)'}" class="px-1 py-0.2 rounded bg-red-600 text-white text-[8px] font-extrabold tracking-wider shrink-0">${isMobileGantt ? 'RD' : (task.criticalSource === 'manual' ? '📌 RODE DRAAD' : 'RODE DRAAD')}</span>` : ''}
+                      ${task.hasConflict ? `<span title="Start ${task.conflictHours}u vóór einde voorganger" class="px-1 py-0.2 rounded bg-amber-500 text-slate-950 text-[8px] font-extrabold shrink-0">-${task.conflictHours}u</span>` : ''}
+                      <span class="font-mono font-bold ${isMobileGantt ? 'text-[11px]' : 'text-xs'} text-slate-900 dark:text-white shrink-0">${escapeHTML(task.woNumber)}${task.actNumber ? '#' + escapeHTML(task.actNumber) : ''}</span>
+                      ${!isMobileGantt ? `<span class="font-mono text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 truncate">${escapeHTML(task.tag)}</span>` : ''}
+                      ${(task.resolvedPredecessorIds || []).length > 1 ? `<span title="Afhankelijk van ${task.resolvedPredecessorIds.length} voorgangers" class="font-mono text-[9px] font-bold px-1 py-0.2 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/30 shrink-0"><i class="fa-solid fa-code-merge mr-0.5"></i>${task.resolvedPredecessorIds.length}</span>` : ''}
                     </div>
-                    <span class="text-[10px] font-mono font-bold shrink-0 ${task.isCritical ? 'text-red-600 dark:text-red-400' : 'text-slate-400'}">
-                      ${task.slack === 0 ? '0u speling' : `+${task.slack}u`}
-                    </span>
+                    ${!isMobileGantt ? `<span class="text-[10px] font-mono font-bold shrink-0 ${task.isCritical ? 'text-red-600 dark:text-red-400' : 'text-slate-400'}">${task.slack === 0 ? '0u speling' : `+${task.slack}u`}</span>` : ''}
                   </div>
-                  <div class="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate mt-1" title="${escapeHTML(task.name)}">
+                  <div class="${isMobileGantt ? 'text-[11px]' : 'text-xs'} font-semibold text-slate-800 dark:text-slate-200 truncate mt-0.5" title="${escapeHTML(task.name)}">
                     ${escapeHTML(task.name)}
                   </div>
-                  <div class="flex items-center justify-between gap-1.5 mt-1.5">
+                  <div class="flex items-center justify-between gap-1 mt-1">
                     ${task.shiftedToOtherDay || task.shiftHours > 0 ? (() => {
                       const origFmt = formatShutdownTime(task.originalStartHour);
                       const effFmt = formatShutdownTime(task.es);
                       const dayBadge = task.dayShiftCount > 0 ? `+${task.dayShiftCount}d` : `+${task.shiftHours}u`;
                       return `
-                        <span title="Oorspronkelijk: ${origFmt.label} → Nu: ${effFmt.label}" class="text-[10px] font-mono px-1.5 py-0.5 rounded border bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-400/50 flex items-center gap-1 truncate">
-                          <span class="line-through opacity-70">${origFmt.dateNL.split(' ').slice(0, 2).join(' ')}</span>
-                          <i class="fa-solid fa-arrow-right text-[8px]"></i>
+                        <span title="Oorspronkelijk: ${origFmt.label} → Nu: ${effFmt.label}" class="text-[9px] font-mono px-1 py-0.5 rounded border bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-400/50 flex items-center gap-0.5 truncate">
                           <span class="font-bold">${effFmt.dateNL.split(' ').slice(0, 2).join(' ')} (${dayBadge})</span>
                         </span>
                       `;
                     })() : `
-                      <span class="text-[10px] font-mono px-1.5 py-0.5 rounded border ${ptwStyle.cls} flex items-center gap-1">
-                        <i class="fa-solid ${ptwStyle.icon} text-[9px]"></i> ${startFmt.dateNL.split(' ').slice(0, 2).join(' ')}
+                      <span class="text-[9px] font-mono px-1 py-0.5 rounded border ${ptwStyle.cls} flex items-center gap-1 truncate">
+                        <i class="fa-solid ${ptwStyle.icon} text-[8px]"></i> ${startFmt.dateNL.split(' ').slice(0, 2).join(' ')}
                       </span>
                     `}
-                    <span title="Kalender ${escapeHTML(task.contractor)}: ${task.calendarInfo.daysPerWeek} dagen/week × ${task.calendarInfo.hoursPerDay}u/dag" class="text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-400 truncate max-w-[115px]">
-                      ${escapeHTML(task.contractor)} (${calBadge})
+                    <span title="Kalender ${escapeHTML(task.contractor)}: ${task.calendarInfo.daysPerWeek} dagen/week × ${task.calendarInfo.hoursPerDay}u/dag" class="text-[9px] font-mono font-semibold text-slate-500 dark:text-slate-400 truncate ${isMobileGantt ? 'max-w-[56px]' : 'max-w-[115px]'}">
+                      ${escapeHTML(task.contractor)}${isMobileGantt ? '' : ` (${calBadge})`}
                     </span>
                   </div>
                 </div>
@@ -3417,17 +3467,17 @@
         <div style="min-width: ${leftColWidth + timelineWidth}px">
           <div class="flex sticky top-0 z-30 border-b border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800">
             <div style="width: ${leftColWidth}px" class="sticky left-0 z-40 shrink-0 pr-3.5 pl-2.5 py-2 bg-slate-100 dark:bg-slate-800 border-r border-slate-300 dark:border-slate-700 flex items-center justify-between gap-2">
-              <label class="flex items-center gap-2.5 cursor-pointer select-none" title="Selecteer of deselecteer alle zichtbare orders/taken in de Gantt">
-                <span class="flex items-center justify-center w-6">
+              <label class="flex items-center gap-1.5 cursor-pointer select-none min-w-0" title="Selecteer of deselecteer alle zichtbare orders/taken in de Gantt">
+                <span class="flex items-center justify-center w-5 shrink-0">
                   <input type="checkbox"
                          id="ganttMasterSelectCheckbox"
                          ${allVisibleSelected ? 'checked' : ''}
                          onchange="toggleSelectAllVisible(this.checked)"
                          class="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-rose-600 focus:ring-rose-500 bg-white dark:bg-slate-800 cursor-pointer">
                 </span>
-                <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">Order / Activiteit</span>
+                <span class="${isMobileGantt ? 'text-[10px]' : 'text-xs'} font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200 truncate">${isMobileGantt ? 'Order / Taak' : 'Order / Activiteit'}</span>
               </label>
-              <span class="text-[11px] font-mono text-slate-500">${filtered.length} taken • ${totalDays}d</span>
+              <span class="text-[10px] font-mono text-slate-500 shrink-0">${filtered.length}${isMobileGantt ? '' : ` taken • ${totalDays}d`}</span>
             </div>
             <div class="flex flex-col">
               <div class="flex">${daysHeaderHTML}</div>
@@ -3892,6 +3942,19 @@
       ganttSec.classList.add('hidden');
       ordersSec.classList.add('hidden');
       tableSec.classList.add('hidden');
+
+      ['gantt', 'orders', 'table'].forEach(v => {
+        const mobBtn = document.getElementById('mobNav-' + v);
+        if (mobBtn) {
+          if (v === view) {
+            mobBtn.classList.remove('text-slate-300', 'font-semibold');
+            mobBtn.classList.add('text-[#95D600]', 'font-bold');
+          } else {
+            mobBtn.classList.remove('text-[#95D600]', 'font-bold');
+            mobBtn.classList.add('text-slate-300', 'font-semibold');
+          }
+        }
+      });
 
       if (view === 'gantt') {
         ganttSec.classList.remove('hidden');
@@ -7040,13 +7103,102 @@
       }
     }
 
+    const VIEWPORT_PREF_KEY = 'sto_control_viewport_pref_v1';
+    let forceMobilePreview = false;
+
+    function isCompactMobileViewport() {
+      return forceMobilePreview || window.innerWidth < 768;
+    }
+
+    function applyViewportDisplayState(autoInit = false) {
+      const isMobileScreen = window.innerWidth < 768;
+      const mobileActive = forceMobilePreview || isMobileScreen;
+      document.body.classList.toggle('mobile-view-active', mobileActive);
+      document.body.classList.toggle('force-mobile-preview', forceMobilePreview && !isMobileScreen);
+
+      const icon = document.getElementById('viewportModeIcon');
+      const label = document.getElementById('viewportModeLabel');
+      const btn = document.getElementById('viewportModeBtn');
+      const mobNav = document.getElementById('mobileBottomNav');
+      const kpiGrid = document.getElementById('kpiDashboardGrid');
+
+      if (forceMobilePreview && !isMobileScreen) {
+        if (icon) icon.className = 'fa-solid fa-desktop';
+        if (label) label.textContent = 'Desktop';
+        if (btn) btn.title = 'Terug naar brede Desktop weergave';
+        if (mobNav) mobNav.classList.remove('md:hidden');
+        if (kpiGrid) kpiGrid.className = 'grid grid-cols-2 gap-2.5';
+      } else {
+        if (icon) icon.className = 'fa-solid fa-mobile-screen-button';
+        if (label) label.textContent = isMobileScreen ? 'Mobiel' : 'Mobiel';
+        if (btn) btn.title = isMobileScreen ? 'Mobiele weergave actief' : 'Bekijk in Mobiele weergave';
+        if (mobNav) mobNav.classList.add('md:hidden');
+        if (kpiGrid) kpiGrid.className = 'grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-4';
+      }
+
+      // Op echte telefoons bij eerste opening standaard starten in de overzichtelijke SAP Orders & Subtaken weergave (of Gantt als gebruiker wisselt)
+      if (autoInit && isMobileScreen && currentView === 'gantt') {
+        currentView = 'orders';
+        setAllOrdersExpanded(true);
+      }
+    }
+
+    function toggleViewportDisplayMode() {
+      if (window.innerWidth < 768) {
+        // Op telefoon wisselt de knop snel tussen Gantt Tijdlijn en Mobiele Kaartenlijst
+        const nextView = currentView === 'gantt' ? 'orders' : 'gantt';
+        if (nextView === 'orders') setAllOrdersExpanded(true);
+        switchView(nextView);
+        showToast(nextView === 'orders' ? 'Mobiele kaartenweergave geopend' : 'Gantt tijdlijn geopend');
+        return;
+      }
+      forceMobilePreview = !forceMobilePreview;
+      localStorage.setItem(VIEWPORT_PREF_KEY, forceMobilePreview ? 'mobile' : 'desktop');
+      applyViewportDisplayState(false);
+      if (forceMobilePreview) {
+        setAllOrdersExpanded(true);
+        switchView('orders');
+        showToast('Mobiele weergave geactiveerd');
+      } else {
+        switchView('gantt');
+        showToast('Desktop weergave hersteld');
+      }
+    }
+
+    function toggleMobileFiltersDrawer() {
+      const drawer = document.getElementById('filterFieldsDrawer');
+      const btnText = document.getElementById('mobileFiltersToggleText');
+      if (!drawer) return;
+      const isHidden = drawer.classList.contains('hidden');
+      if (isHidden) {
+        drawer.classList.remove('hidden');
+        drawer.classList.add('grid');
+        if (btnText) btnText.textContent = 'Sluit filters';
+      } else {
+        drawer.classList.add('hidden');
+        drawer.classList.remove('grid');
+        if (btnText) btnText.textContent = 'Filters';
+      }
+    }
+
+    let resizeGanttTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeGanttTimer);
+      resizeGanttTimer = setTimeout(() => {
+        applyViewportDisplayState(false);
+        renderAll();
+      }, 150);
+    });
+
     window.addEventListener('DOMContentLoaded', () => {
       initTheme();
       loadCalendars();
       loadTasks();
       const firstTwo = Array.from(new Set(tasks.map(t => t.woNumber))).slice(0, 2);
       firstTwo.forEach(n => expandedOrders.add(n));
-      renderAll();
+      forceMobilePreview = localStorage.getItem(VIEWPORT_PREF_KEY) === 'mobile';
+      applyViewportDisplayState(true);
+      switchView(currentView);
       initFirebaseIntegration();
     });
   </script>
