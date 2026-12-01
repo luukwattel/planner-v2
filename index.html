@@ -305,12 +305,13 @@
     </div>
   </header>
 
-  <!-- HOOFDCONTAINER -->
-  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+  <!-- HOOFDCONTAINER (MET RECHTER LIVE ACTIVITEITENLOG ZIJBANNER) -->
+  <main class="flex-1 max-w-[1880px] w-full mx-auto px-3 sm:px-5 py-3.5 flex flex-col lg:flex-row items-start gap-4">
+    <div id="plannerMainColumn" class="flex-1 min-w-0 w-full space-y-3.5">
 
     <!-- KPI DASHBOARD HEADER -->
     <section id="kpiDashboardGrid" class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-4">
-      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-3 border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
         <div class="flex items-start justify-between">
           <div>
             <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Totale Doorlooptijd</span>
@@ -329,7 +330,7 @@
         </p>
       </div>
 
-      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-3 border border-slate-200 dark:border-slate-800 shadow-sm">
         <div class="flex items-start justify-between">
           <div>
             <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Voortgang Rode Draad</span>
@@ -348,7 +349,7 @@
       </div>
 
       <!-- NIEUW KPI-KOPJE: VOORTGANG T.O.V. PLANNING -->
-      <div id="kpiPlanVarianceCard" class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm transition-colors">
+      <div id="kpiPlanVarianceCard" class="bg-white dark:bg-slate-900 rounded-2xl p-3 border border-slate-200 dark:border-slate-800 shadow-sm transition-colors">
         <div class="flex items-start justify-between">
           <div>
             <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Voortgang t.o.v. Planning</span>
@@ -367,7 +368,7 @@
         </div>
       </div>
 
-      <div id="kpiPtwCard" class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm transition-colors">
+      <div id="kpiPtwCard" class="bg-white dark:bg-slate-900 rounded-2xl p-3 border border-slate-200 dark:border-slate-800 shadow-sm transition-colors">
         <div class="flex items-start justify-between">
           <div>
             <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Vergunningen (PTW)</span>
@@ -385,7 +386,7 @@
         </p>
       </div>
 
-      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-3 border border-slate-200 dark:border-slate-800 shadow-sm">
         <div class="flex items-start justify-between">
           <div>
             <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">SAP Orders &amp; Taken</span>
@@ -405,26 +406,30 @@
       </div>
     </section>
 
-    <!-- TOP 3 ACHTERSTAND T.O.V. PLANNING (WORDT AUTOMATISCH GETOOND ALS VOORTGANG < PLANNING) -->
-    <section id="behindScheduleTop3Banner" class="hidden bg-rose-50/95 dark:bg-rose-950/45 border border-rose-300 dark:border-rose-800/80 rounded-2xl p-4 shadow-sm">
-      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div class="flex items-start gap-3">
-          <div class="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-            <i class="fa-solid fa-clock-rotate-left"></i>
+    <!-- TOP 3 ACHTERSTAND T.O.V. PLANNING (COMPACT & INKLAPBAAR VOOR MAXIMALE GANTT-HOOGTE) -->
+    <section id="behindScheduleTop3Banner" class="hidden bg-rose-50/95 dark:bg-rose-950/45 border border-rose-300 dark:border-rose-800/80 rounded-2xl px-3.5 py-2.5 shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-7 h-7 rounded-lg bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <i class="fa-solid fa-clock-rotate-left text-xs"></i>
           </div>
-          <div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <h3 id="behindScheduleTitle" class="text-xs sm:text-sm font-extrabold text-rose-950 dark:text-rose-100">
-                Voortgang loopt achter op planning — Top 3 achterblijvers
-              </h3>
-              <span id="behindScheduleSummaryBadge" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-rose-600 text-white"></span>
-            </div>
-            <p class="text-[11px] text-rose-800/90 dark:text-rose-300/85 mt-0.5">
-              Gebaseerd op de geplande start- en eindtijden ten opzichte van het huidige tijdstip. Klik op een taak om de voortgang of planning bij te werken.
-            </p>
+          <div class="flex items-center gap-2 flex-wrap min-w-0">
+            <h3 id="behindScheduleTitle" class="text-xs font-extrabold text-rose-950 dark:text-rose-100 truncate">
+              Voortgang loopt achter op planning — Top 3 achterblijvers
+            </h3>
+            <span id="behindScheduleSummaryBadge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-rose-600 text-white shrink-0"></span>
           </div>
         </div>
-        <div id="behindScheduleTop3List" class="grid grid-cols-1 md:grid-cols-3 gap-2.5 flex-1 max-w-4xl"></div>
+        <button type="button" onclick="toggleBannerDetails('behindScheduleDetailsWrap', 'behindScheduleToggleIcon', 'behindScheduleToggleText')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-600/15 hover:bg-rose-600/25 text-rose-900 dark:text-rose-200 text-[11px] font-bold transition-colors shrink-0">
+          <span id="behindScheduleToggleText">Details tonen</span>
+          <i id="behindScheduleToggleIcon" class="fa-solid fa-chevron-down text-[10px]"></i>
+        </button>
+      </div>
+      <div id="behindScheduleDetailsWrap" class="hidden mt-2.5 pt-2.5 border-t border-rose-200/70 dark:border-rose-800/60 space-y-2">
+        <p class="text-[11px] text-rose-800/90 dark:text-rose-300/85">
+          Gebaseerd op de geplande start- en eindtijden ten opzichte van het huidige tijdstip. Klik op een taak om de voortgang of planning bij te werken.
+        </p>
+        <div id="behindScheduleTop3List" class="grid grid-cols-1 md:grid-cols-3 gap-2"></div>
       </div>
     </section>
 
@@ -483,7 +488,7 @@
     </section>
 
     <!-- RODE DRAAD KETEN OVERZICHT BALK -->
-    <section id="rodeDraadBanner" class="bg-gradient-to-r from-[#00424F] via-[#00313B] to-[#002830] text-white rounded-2xl p-3.5 sm:px-4 border border-[#95D600]/40 shadow-md">
+    <section id="rodeDraadBanner" class="bg-gradient-to-r from-[#00424F] via-[#00313B] to-[#002830] text-white rounded-2xl py-2.5 px-3.5 border border-[#95D600]/40 shadow-md">
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2.5 shrink-0">
           <span class="px-2.5 py-1 rounded-lg bg-red-600 text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 shadow-sm">
@@ -634,32 +639,51 @@
 
     <!-- WEERGAVE 1: GANTT TIJDLIJN -->
     <section id="section-gantt" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-      <div class="px-4 py-3 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div class="flex flex-wrap items-center gap-4">
-          <span class="font-bold text-slate-700 dark:text-slate-200">Legenda:</span>
+      <div class="px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+        <div class="flex flex-wrap items-center gap-3">
           <span class="flex items-center gap-1.5">
-            <span class="w-4 h-3 rounded bg-red-600 border border-red-400 inline-block"></span>
-            <span class="font-semibold text-red-600 dark:text-red-400">Rode Draad (0u speling)</span>
+            <span class="w-3.5 h-2.5 rounded bg-red-600 border border-red-400 inline-block"></span>
+            <span class="font-semibold text-red-600 dark:text-red-400">Rode Draad</span>
           </span>
-          <span class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-            <i class="fa-solid fa-sun text-amber-500"></i> Dagdienst (06:00 - 18:00)
+          <span class="hidden xl:flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+            <i class="fa-solid fa-sun text-amber-500"></i> Dag (06-18)
           </span>
-          <span class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-            <i class="fa-solid fa-moon text-indigo-400"></i> Nachtdienst (18:00 - 06:00)
+          <span class="hidden xl:flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+            <i class="fa-solid fa-moon text-indigo-400"></i> Nacht (18-06)
           </span>
           <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-600 dark:text-slate-300">
             <input type="checkbox" id="showLinksCheckbox" checked onchange="renderAll()" class="rounded text-indigo-600 focus:ring-indigo-500">
-            <span class="font-medium">Ketenpijlen</span>
+            <span class="font-medium">Pijlen</span>
           </label>
-          <span class="h-4 w-px bg-slate-300 dark:bg-slate-700 hidden sm:inline-block"></span>
-          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 px-2.5 py-1 rounded-lg border border-indigo-200 dark:border-indigo-800/70" title="Wanneer aangevinkt selecteert een vinkje in de Gantt direct alle subtaken van diezelfde SAP-order">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 px-2 py-1 rounded-lg border border-indigo-200 dark:border-indigo-800/70" title="Wanneer aangevinkt selecteert een vinkje in de Gantt direct alle subtaken van diezelfde SAP-order">
             <input type="checkbox" id="selectWholeOrderCheckbox" checked onchange="toggleSelectWholeOrderMode(this.checked)" class="rounded text-indigo-600 focus:ring-indigo-500">
-            <span class="font-bold">Selecteer per volledige SAP-order</span>
+            <span class="font-bold">Hele order selecteren</span>
           </label>
         </div>
-        <div class="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-          <i class="fa-solid fa-arrows-left-right"></i>
-          <span>Tip: Klik op het <i class="fa-solid fa-fire-flame-curved text-red-500 mx-0.5"></i> icoon per taak om handmatig de Rode Draad aan/uit te zetten</span>
+
+        <!-- Zoom (Uur / Dag / Week) + Vandaag/Nu + Compacte rijen + Contractor Capaciteit -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="scrollGanttToNow()" title="Spring direct naar het huidige tijdstip (Nu-lijn) op de tijdlijn" class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg bg-[#95D600] hover:bg-[#82BC00] text-[#00323C] text-[11px] font-extrabold shadow-sm transition-colors">
+            <i class="fa-solid fa-crosshairs"></i>
+            <span>Nu / Vandaag</span>
+          </button>
+
+          <div class="inline-flex items-center rounded-lg p-0.5 bg-slate-200/80 dark:bg-slate-900 border border-slate-300/80 dark:border-slate-700" title="Tijdlijn zoomniveau">
+            <button type="button" onclick="setGanttZoomLevel('hour')" id="zoomBtn-hour" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-white dark:bg-[#00424F] text-slate-900 dark:text-[#95D600] shadow-sm transition-all">Uur</button>
+            <button type="button" onclick="setGanttZoomLevel('day')" id="zoomBtn-day" class="px-2 py-0.5 rounded-md text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all">Dag</button>
+            <button type="button" onclick="setGanttZoomLevel('week')" id="zoomBtn-week" class="px-2 py-0.5 rounded-md text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all">Week</button>
+          </div>
+
+          <button type="button" onclick="toggleCompactGanttRows()" id="compactRowsToggleBtn" title="Schakel tussen normale en compacte rijhoogte in de Gantt" class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[11px] font-bold transition-colors">
+            <i class="fa-solid fa-compress text-indigo-500"></i>
+            <span id="compactRowsToggleLabel">Compact</span>
+          </button>
+
+          <button type="button" onclick="toggleContractorCapacityPanel()" id="capacityPanelToggleBtn" title="Toon of verberg bezetting & dubbele boekingen per contractor" class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[11px] font-bold transition-colors">
+            <i class="fa-solid fa-users-gear text-amber-500"></i>
+            <span>Bezetting</span>
+            <span id="capacityOverlapBadge" class="hidden ml-0.5 px-1.5 py-0.2 rounded bg-amber-500 text-slate-950 text-[9px] font-extrabold">0</span>
+          </button>
         </div>
       </div>
 
@@ -697,6 +721,21 @@
       </div>
 
       <div class="overflow-x-auto gantt-scroll relative" id="ganttContainer"></div>
+
+      <!-- OPTIE 5: CONTRACTOR BEZETTING & DUBBELE BOEKINGEN (RESOURCE HISTOGRAM) -->
+      <div id="contractorCapacitySection" class="border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/80">
+        <div class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 dark:border-slate-800/80">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-users-gear text-amber-500 text-xs"></i>
+            <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100">Contractor Bezetting &amp; Dubbele Boekingen</span>
+            <span id="capacityHeaderSummary" class="text-[11px] font-mono text-slate-500 dark:text-slate-400"></span>
+          </div>
+          <button type="button" onclick="toggleContractorCapacityPanel()" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
+            <span id="capacityCollapseText">Inklappen</span>
+          </button>
+        </div>
+        <div id="contractorCapacityBody" class="p-3.5 space-y-2.5"></div>
+      </div>
     </section>
 
     <!-- WEERGAVE 2: SAP ORDERS & SUBTAKEN -->
@@ -739,6 +778,28 @@
       </div>
     </section>
 
+    </div>
+
+    <!-- OPTIE 4: LIVE ACTIVITEITENLOG ZIJBANNER RECHTS (ZOALS AANGEGEVEN IN ROOD KADER) -->
+    <aside id="liveActivitySidebar" class="w-full lg:w-72 xl:w-80 shrink-0 lg:sticky lg:top-[116px] bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col max-h-[calc(100vh-134px)]">
+      <div class="px-3.5 py-2.5 bg-[#00424F] border-b border-[#95D600]/35 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="relative flex h-2 w-2 shrink-0">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#95D600] opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-[#95D600]"></span>
+          </span>
+          <h2 class="text-xs font-extrabold tracking-wide text-white truncate">Live Activiteitenlog</h2>
+        </div>
+        <span id="activityLogCountBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#95D600]/20 text-[#95D600] border border-[#95D600]/40 shrink-0">0</span>
+      </div>
+      <div class="px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
+        <span>Laatste wijzigingen in dit project</span>
+        <button type="button" id="clearActivityLogBtn" onclick="clearProjectActivityLog()" class="hidden text-rose-500 hover:underline font-semibold">Wissen</button>
+      </div>
+      <div id="liveActivityLogList" class="p-2.5 space-y-2 overflow-y-auto flex-1 gantt-scroll text-xs">
+        <div class="text-center text-[11px] text-slate-400 py-6">Nog geen activiteiten geregistreerd.</div>
+      </div>
+    </aside>
   </main>
 
   <!-- MOBIELE SNELNAVIGATIE ONDERAAN (ALLEEN OP TELEFOON / MOBIELE MODUS) -->
@@ -1394,13 +1455,23 @@
     const CALENDARS_KEY = 'sto_control_contractor_calendars_v1';
     const THEME_KEY = 'sto_control_theme';
     const MIN_DAYS = 7;
-    const HOUR_WIDTH_PX = 16;
-    const ROW_HEIGHT_PX = 76;
+    let ganttZoomLevel = 'hour'; // 'hour' (16px) | 'day' (8px) | 'week' (4px)
+    let compactGanttRows = false;
+    function getGanttHourWidthPx() {
+      if (ganttZoomLevel === 'week') return 4;
+      if (ganttZoomLevel === 'day') return 8;
+      return 16;
+    }
+    function getGanttRowHeightPx() {
+      return compactGanttRows ? 48 : 76;
+    }
     const MS_PER_HOUR = 3600 * 1000;
     const MS_PER_DAY = 24 * MS_PER_HOUR;
 
     let tasks = [];
+    let activityLog = [];
     let contractorCalendars = {};
+    let contractorCapacityExpanded = true;
     let rodeDraadActive = true;
     let currentView = 'gantt';
     let lastCpmResult = null;
@@ -2121,6 +2192,7 @@
 
       saveCalendars();
       sanitizeTasksGraph();
+      recordProjectActivity(`SAP Import: ${sortedOrderGroups.size} orders (${importedTasks.length} taken)`, importMode === 'append' ? 'Toegevoegd aan planning' : 'Planning vervangen', 'import');
       saveTasks();
       closeSapImportModal();
       renderAll();
@@ -2896,12 +2968,12 @@
             ? overrideHoursMap.get(task.id)
             : task.startHour;
 
-          const predWidth = Math.max(pred.duration * HOUR_WIDTH_PX, 36);
-          const startX = (predStart - baseHour) * HOUR_WIDTH_PX + predWidth;
-          const startY = sourceIdx * ROW_HEIGHT_PX + (ROW_HEIGHT_PX / 2);
+          const predWidth = Math.max(pred.duration * getGanttHourWidthPx(), 36);
+          const startX = (predStart - baseHour) * getGanttHourWidthPx() + predWidth;
+          const startY = sourceIdx * getGanttRowHeightPx() + (getGanttRowHeightPx() / 2);
 
-          const endX = (taskStart - baseHour) * HOUR_WIDTH_PX;
-          const endY = targetIdx * ROW_HEIGHT_PX + (ROW_HEIGHT_PX / 2);
+          const endX = (taskStart - baseHour) * getGanttHourWidthPx();
+          const endY = targetIdx * getGanttRowHeightPx() + (getGanttRowHeightPx() / 2);
 
           const isConflict = taskStart < (predStart + pred.duration);
           const isCritLink = rodeDraadActive && pred.isCritical && task.isCritical;
@@ -2930,7 +3002,7 @@
             const midX = startX + Math.min(24, (endX - startX) / 2);
             d = `M ${startX} ${startY} L ${midX} ${startY} L ${midX} ${endY} L ${endX - 4} ${endY}`;
           } else {
-            const detourY = startY < endY ? startY + (ROW_HEIGHT_PX / 2) - 4 : startY - (ROW_HEIGHT_PX / 2) + 4;
+            const detourY = startY < endY ? startY + (getGanttRowHeightPx() / 2) - 4 : startY - (getGanttRowHeightPx() / 2) + 4;
             const rightStub = startX + 12;
             const leftStub = Math.max(4, endX - 14);
             d = `M ${startX} ${startY} L ${rightStub} ${startY} L ${rightStub} ${detourY} L ${leftStub} ${detourY} L ${leftStub} ${endY} L ${endX - 4} ${endY}`;
@@ -2971,6 +3043,7 @@
 
       // Wissel direct tussen Rode Draad AAN (true) en Parallel / UIT (false)
       task.manualCritical = !currentlyCritical;
+      recordProjectActivity(`${task.woNumber}${task.actNumber ? '#' + task.actNumber : ''} ${task.manualCritical ? 'op Rode Draad gezet' : 'op Parallel gezet'}`, task.name, 'critical');
       saveTasks();
       renderAll();
 
@@ -3239,7 +3312,7 @@
       const totalDays = cpm.totalDays;
       const viewStartDayIdx = Number.isFinite(cpm.viewStartDayIdx) ? cpm.viewStartDayIdx : 0;
       const viewStartHour = Number.isFinite(cpm.viewStartHour) ? cpm.viewStartHour : 0;
-      const timelineWidth = cpm.totalAxisHours * HOUR_WIDTH_PX;
+      const timelineWidth = cpm.totalAxisHours * getGanttHourWidthPx();
       const leftColWidth = isMobileGantt ? 188 : 384;
 
       let daysHeaderHTML = '';
@@ -3249,7 +3322,7 @@
 
       for (let d = 0; d < totalDays; d++) {
         const absDayIdx = viewStartDayIdx + d;
-        const dayWidth = 24 * HOUR_WIDTH_PX;
+        const dayWidth = 24 * getGanttHourWidthPx();
         const dParts = hourToDateParts(absDayIdx * 24);
         const isFilteredDay = activeDateFilterISO && dParts.dateISO === activeDateFilterISO;
         const isPrepDay = d === 0;
@@ -3269,8 +3342,8 @@
             <span class="${daySubTextCls}">${dayRelLabel} • ${dParts.dateISO}</span>
           </div>
         `;
-        const block6 = 6 * HOUR_WIDTH_PX;
-        const block12 = 12 * HOUR_WIDTH_PX;
+        const block6 = 6 * getGanttHourWidthPx();
+        const block12 = 12 * getGanttHourWidthPx();
         shiftsHeaderHTML += `
           <div style="width: ${block6}px" class="shrink-0 border-r border-slate-200 dark:border-slate-800 text-[10px] font-mono text-center py-1 bg-indigo-950/10 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300">00-06 Nacht</div>
           <div style="width: ${block12}px" class="shrink-0 border-r border-slate-200 dark:border-slate-800 text-[10px] font-mono text-center py-1 bg-amber-500/10 text-amber-700 dark:text-amber-300 font-semibold">06-18 Dagdienst</div>
@@ -3290,7 +3363,7 @@
           </div>
         `;
       } else {
-        const totalRowsHeight = filtered.length * ROW_HEIGHT_PX;
+        const totalRowsHeight = filtered.length * getGanttRowHeightPx();
         const svgContent = buildDependencySvgContent(filtered, null, viewStartHour);
 
         const rowsHTML = filtered.map((task, rowIdx) => {
@@ -3301,11 +3374,11 @@
           const ptwStyle = PTW_STYLES[task.ptwStatus] || PTW_STYLES['Niet gestart'];
           const startFmt = formatShutdownTime(task.startHour);
 
-          const barLeft = (task.startHour - viewStartHour) * HOUR_WIDTH_PX;
-          const barWidth = Math.max(task.duration * HOUR_WIDTH_PX, 36);
+          const barLeft = (task.startHour - viewStartHour) * getGanttHourWidthPx();
+          const barWidth = Math.max(task.duration * getGanttHourWidthPx(), 36);
 
-          const effLeft = (task.es - viewStartHour) * HOUR_WIDTH_PX;
-          const effWidth = Math.max(task.duration * HOUR_WIDTH_PX, 36);
+          const effLeft = (task.es - viewStartHour) * getGanttHourWidthPx();
+          const effWidth = Math.max(task.duration * getGanttHourWidthPx(), 36);
 
           const barBgClass = isCritHighlight
             ? 'critical-path-bar border-2 border-red-300 text-white z-20'
@@ -3324,8 +3397,8 @@
 
           const rowTrackHighlight = isSelected ? 'bg-rose-500/[0.06] dark:bg-rose-500/[0.09]' : '';
 
-          const origLeft = (task.originalStartHour - viewStartHour) * HOUR_WIDTH_PX;
-          const origWidth = Math.max(task.duration * HOUR_WIDTH_PX, 36);
+          const origLeft = (task.originalStartHour - viewStartHour) * getGanttHourWidthPx();
+          const origWidth = Math.max(task.duration * getGanttHourWidthPx(), 36);
           const originalBaselineGhostHTML = (task.shiftedToOtherDay || Math.abs(task.shiftHours) >= 1) ? `
             <div style="left: ${origLeft}px; width: ${origWidth}px;"
                  title="Oorspronkelijke planning: ${formatShutdownTime(task.originalStartHour).label} → ${formatShutdownTime(task.originalEndHour).label}"
@@ -3345,7 +3418,7 @@
           const calBadge = `${task.calendarInfo.daysPerWeek}d×${task.calendarInfo.hoursPerDay}u`;
 
           return `
-            <div style="height: ${ROW_HEIGHT_PX}px" class="flex border-b border-slate-200/80 dark:border-slate-800/80 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors group">
+            <div style="height: ${getGanttRowHeightPx()}px" class="flex border-b border-slate-200/80 dark:border-slate-800/80 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors group">
               <div style="width: ${leftColWidth}px" class="sticky left-0 z-30 shrink-0 ${rowLeftBg} ${isMobileGantt ? 'pr-2 pl-1.5 py-1.5 gap-1.5' : 'pr-3 pl-2 py-2 gap-2'} border-r border-slate-200 dark:border-slate-800 flex items-center">
                 <!-- Selectievakje + 1-klik Rode Draad vlam-knop -->
                 <div onclick="event.stopPropagation()" class="flex ${isMobileGantt ? 'flex-col' : 'items-center'} gap-1 shrink-0">
@@ -3407,9 +3480,9 @@
                     const isFocusDay = activeDateFilterISO && hourToDateParts(absDayIdx * 24).dateISO === activeDateFilterISO;
                     const focusOverlay = isFocusDay ? 'bg-[#95D600]/15 dark:bg-[#95D600]/15' : '';
                     return `
-                      <div style="width: ${6 * HOUR_WIDTH_PX}px" class="h-full border-r border-slate-100 dark:border-slate-800/60 ${isFocusDay ? focusOverlay : 'bg-slate-900/[0.02] dark:bg-indigo-950/15'}"></div>
-                      <div style="width: ${12 * HOUR_WIDTH_PX}px" class="h-full border-r border-slate-100 dark:border-slate-800/60 ${focusOverlay}"></div>
-                      <div style="width: ${6 * HOUR_WIDTH_PX}px" class="h-full border-r border-slate-300/80 dark:border-slate-700/80 ${isFocusDay ? focusOverlay : 'bg-slate-900/[0.02] dark:bg-indigo-950/15'}"></div>
+                      <div style="width: ${6 * getGanttHourWidthPx()}px" class="h-full border-r border-slate-100 dark:border-slate-800/60 ${isFocusDay ? focusOverlay : 'bg-slate-900/[0.02] dark:bg-indigo-950/15'}"></div>
+                      <div style="width: ${12 * getGanttHourWidthPx()}px" class="h-full border-r border-slate-100 dark:border-slate-800/60 ${focusOverlay}"></div>
+                      <div style="width: ${6 * getGanttHourWidthPx()}px" class="h-full border-r border-slate-300/80 dark:border-slate-700/80 ${isFocusDay ? focusOverlay : 'bg-slate-900/[0.02] dark:bg-indigo-950/15'}"></div>
                     `;
                   }).join('')}
                 </div>
@@ -3437,8 +3510,28 @@
           `;
         }).join('');
 
+        // Verticale "NU / VANDAAG"-lijn op de tijdlijn (Optie 2)
+        const nowAbsH = (Date.now() - timelineOriginMs) / MS_PER_HOUR;
+        let nowLineHTML = '';
+        if (nowAbsH >= viewStartHour && nowAbsH <= (viewStartHour + cpm.totalAxisHours)) {
+          const nowLeftPx = leftColWidth + (nowAbsH - viewStartHour) * getGanttHourWidthPx();
+          const nowDateObj = new Date();
+          const nowTimeStr = `${String(nowDateObj.getHours()).padStart(2, '0')}:${String(nowDateObj.getMinutes()).padStart(2, '0')}`;
+          nowLineHTML = `
+            <div id="ganttNowMarkerLine"
+                 style="left: ${nowLeftPx}px; height: ${totalRowsHeight}px; top: 0;"
+                 title="Huidig tijdstip (${nowTimeStr})"
+                 class="absolute w-0.5 bg-[#95D600] shadow-[0_0_10px_#95D600] pointer-events-none z-[28]">
+              <div class="sticky top-0 -translate-x-1/2 px-1.5 py-0.5 rounded-b-md bg-[#95D600] text-[#00323C] font-mono text-[9px] font-extrabold shadow-md whitespace-nowrap">
+                NU ${nowTimeStr}
+              </div>
+            </div>
+          `;
+        }
+
         bodyHTML = `
           <div class="relative">
+            ${nowLineHTML}
             <svg id="ganttLinksSvg"
                  width="${timelineWidth}"
                  height="${totalRowsHeight}"
@@ -3486,14 +3579,14 @@
         const targetMs = parseDateToUtcMs(activeDateFilterISO);
         if (Number.isFinite(targetMs)) {
           const dayDiff = Math.round((targetMs - timelineOriginMs) / MS_PER_DAY);
-          const targetPx = Math.max(0, ((dayDiff * 24 - viewStartHour) * HOUR_WIDTH_PX) - 24);
+          const targetPx = Math.max(0, ((dayDiff * 24 - viewStartHour) * getGanttHourWidthPx()) - 24);
           requestAnimationFrame(() => {
             container.scrollTo({ left: targetPx, behavior: 'smooth' });
           });
         }
       } else if (isAnyFilterActive() && filtered.length > 0) {
         const earliestHour = Math.min(...filtered.map(t => Math.min(t.startHour, t.es)));
-        const targetPx = Math.max(0, ((earliestHour - viewStartHour) * HOUR_WIDTH_PX) - 48);
+        const targetPx = Math.max(0, ((earliestHour - viewStartHour) * getGanttHourWidthPx()) - 48);
         requestAnimationFrame(() => {
           container.scrollTo({ left: targetPx, behavior: 'smooth' });
         });
@@ -3627,7 +3720,7 @@
     function updateDragPreviewPosition(newStart) {
       if (!dragState) return;
       const baseHour = (lastCpmResult && Number.isFinite(lastCpmResult.viewStartHour)) ? lastCpmResult.viewStartHour : 0;
-      dragState.barEl.style.left = `${(newStart - baseHour) * HOUR_WIDTH_PX}px`;
+      dragState.barEl.style.left = `${(newStart - baseHour) * getGanttHourWidthPx()}px`;
       dragState.pendingStartHour = newStart;
 
       const svgEl = document.getElementById('ganttLinksSvg');
@@ -3661,7 +3754,7 @@
       const deltaX = e.clientX - dragState.startX;
       if (Math.abs(deltaX) > 4) dragState.hasMoved = true;
 
-      const deltaHours = Math.round(deltaX / HOUR_WIDTH_PX);
+      const deltaHours = Math.round(deltaX / getGanttHourWidthPx());
       const minAllowedHour = (lastCpmResult && Number.isFinite(lastCpmResult.viewStartHour)) ? lastCpmResult.viewStartHour : 0;
       const newStart = Math.max(minAllowedHour, dragState.initialStartHour + deltaHours);
       updateDragPreviewPosition(newStart);
@@ -3684,9 +3777,10 @@
         const task = tasks.find(t => t.id === taskId);
         if (task && task.startHour !== pendingStartHour) {
           task.startHour = pendingStartHour;
+          const fmt = formatShutdownTime(pendingStartHour);
+          recordProjectActivity(`Taak ${task.woNumber}${task.actNumber ? '#' + task.actNumber : ''} verschoven`, `Nieuwe start: ${fmt.label}`, 'move');
           saveTasks();
           renderAll();
-          const fmt = formatShutdownTime(pendingStartHour);
           const node = lastCpmResult ? lastCpmResult.enrichedMap.get(taskId) : null;
           if (node && node.hasConflict) {
             showToast(`${task.woNumber} op ${fmt.label} (Let op: ${node.conflictHours}u overlap)`, true);
@@ -3723,7 +3817,7 @@
       const deltaX = e.touches[0].clientX - dragState.startX;
       if (Math.abs(deltaX) > 5) dragState.hasMoved = true;
 
-      const deltaHours = Math.round(deltaX / HOUR_WIDTH_PX);
+      const deltaHours = Math.round(deltaX / getGanttHourWidthPx());
       const minAllowedHour = (lastCpmResult && Number.isFinite(lastCpmResult.viewStartHour)) ? lastCpmResult.viewStartHour : 0;
       const newStart = Math.max(minAllowedHour, dragState.initialStartHour + deltaHours);
       updateDragPreviewPosition(newStart);
@@ -3969,6 +4063,7 @@
       const task = tasks.find(t => t.id === id);
       if (!task) return;
       task.ptwStatus = newStatus;
+      recordProjectActivity(`PTW ${task.ptwNumber} → ${newStatus}`, task.name, 'edit');
       saveTasks();
       renderAll();
       showToast(`${task.ptwNumber} status: ${newStatus}`);
@@ -3987,6 +4082,7 @@
       if (pct === 100) task.status = 'Gereed';
       else if (pct > 0 && task.status === 'Niet gestart') task.status = 'In uitvoering';
       else if (pct === 0 && task.status === 'Gereed') task.status = 'Niet gestart';
+      recordProjectActivity(`Voortgang ${task.woNumber}${task.actNumber ? '#' + task.actNumber : ''} → ${pct}%`, task.name, 'progress');
       saveTasks();
       renderAll();
     }
@@ -4369,9 +4465,11 @@
       if (id) {
         const idx = tasks.findIndex(t => t.id === id);
         if (idx !== -1) tasks[idx] = payload;
+        recordProjectActivity(`Taak ${payload.woNumber}${payload.actNumber ? '#' + payload.actNumber : ''} bijgewerkt`, `${payload.name} (${payload.progress}%)`, 'edit');
         showToast(`Order ${payload.woNumber} bijgewerkt`);
       } else {
         tasks.push(payload);
+        recordProjectActivity(`Nieuwe taak ${payload.woNumber}${payload.actNumber ? '#' + payload.actNumber : ''}`, payload.name, 'add');
         showToast(`Order ${payload.woNumber} toegevoegd aan planning`);
       }
 
@@ -4389,7 +4487,9 @@
         const remaining = getTaskPredecessorIds(t).filter(pid => pid !== id);
         setTaskPredecessorIds(t, remaining);
       });
+      const delObj = tasks.find(t => t.id === id);
       tasks = tasks.filter(t => t.id !== id);
+      if (delObj) recordProjectActivity(`Taak ${delObj.woNumber}${delObj.actNumber ? '#' + delObj.actNumber : ''} verwijderd`, delObj.name, 'delete');
       saveTasks();
       closeTaskModal();
       renderAll();
@@ -5698,11 +5798,100 @@
       return `${STORAGE_KEY}_${pid}`;
     }
 
+    function getActivityActorName() {
+      if (fbUser && fbUser.email) {
+        return String(fbUser.email).split('@')[0];
+      }
+      return 'Lokaal';
+    }
+
+    function recordProjectActivity(actionTitle, detailText = '', iconType = 'edit') {
+      const entry = {
+        id: 'act_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        user: getActivityActorName(),
+        email: fbUser?.email || '',
+        action: actionTitle,
+        detail: detailText,
+        icon: iconType,
+        ts: Date.now()
+      };
+      activityLog.unshift(entry);
+      if (activityLog.length > 50) activityLog = activityLog.slice(0, 50);
+      renderLiveActivitySidebar();
+    }
+
+    function clearProjectActivityLog() {
+      if (!canCurrentUserManageRoles()) return;
+      activityLog = [];
+      saveTasks();
+      renderLiveActivitySidebar();
+      showToast('Activiteitenlog gewist');
+    }
+
+    function formatRelativeLogTime(ts) {
+      const diffSec = Math.max(0, Math.round((Date.now() - (Number(ts) || Date.now())) / 1000));
+      if (diffSec < 60) return 'Zojuist';
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return `${diffMin}m geleden`;
+      const d = new Date(ts);
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      return `${d.getDate()}-${d.getMonth() + 1} ${hh}:${mm}`;
+    }
+
+    function renderLiveActivitySidebar() {
+      const listEl = document.getElementById('liveActivityLogList');
+      const badgeEl = document.getElementById('activityLogCountBadge');
+      const clearBtn = document.getElementById('clearActivityLogBtn');
+      if (!listEl) return;
+
+      if (badgeEl) badgeEl.textContent = String(activityLog.length);
+      if (clearBtn) {
+        if (canCurrentUserManageRoles() && activityLog.length > 0) clearBtn.classList.remove('hidden');
+        else clearBtn.classList.add('hidden');
+      }
+
+      if (!activityLog || activityLog.length === 0) {
+        listEl.innerHTML = `<div class="text-center text-[11px] text-slate-400 py-6">Nog geen activiteiten geregistreerd in dit project.</div>`;
+        return;
+      }
+
+      const iconMap = {
+        add: { cls: 'bg-emerald-500/15 text-emerald-500', icon: 'fa-plus' },
+        delete: { cls: 'bg-rose-500/15 text-rose-500', icon: 'fa-trash-can' },
+        progress: { cls: 'bg-sky-500/15 text-sky-500', icon: 'fa-bars-progress' },
+        critical: { cls: 'bg-red-500/15 text-red-500', icon: 'fa-fire-flame-curved' },
+        move: { cls: 'bg-amber-500/15 text-amber-500', icon: 'fa-arrows-left-right' },
+        import: { cls: 'bg-indigo-500/15 text-indigo-500', icon: 'fa-file-excel' },
+        edit: { cls: 'bg-[#95D600]/20 text-[#95D600]', icon: 'fa-pen' }
+      };
+
+      listEl.innerHTML = activityLog.slice(0, 35).map(item => {
+        const ic = iconMap[item.icon] || iconMap.edit;
+        return `
+          <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/70 space-y-1">
+            <div class="flex items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="w-5 h-5 rounded-md ${ic.cls} flex items-center justify-center shrink-0">
+                  <i class="fa-solid ${ic.icon} text-[10px]"></i>
+                </span>
+                <span class="font-bold text-[11px] text-slate-900 dark:text-white truncate">${escapeHTML(item.user || 'Gebruiker')}</span>
+              </div>
+              <span class="text-[10px] font-mono text-slate-400 shrink-0">${formatRelativeLogTime(item.ts)}</span>
+            </div>
+            <div class="text-[11px] font-semibold text-slate-700 dark:text-slate-200 leading-snug">${escapeHTML(item.action)}</div>
+            ${item.detail ? `<div class="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate" title="${escapeHTML(item.detail)}">${escapeHTML(item.detail)}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
     function saveTasks(skipCloud = false) {
       try {
         localStorage.setItem(getProjectStorageKey(), JSON.stringify({
           originMs: timelineOriginMs,
-          tasks
+          tasks,
+          activityLog
         }));
       } catch (e) {
         console.error('Opslagfout:', e);
@@ -5729,6 +5918,7 @@
               timelineOriginMs = Number(parsed.originMs);
             }
             tasks = parsed.tasks;
+            activityLog = Array.isArray(parsed.activityLog) ? parsed.activityLog : [];
           } else {
             tasks = useSeedFallback ? buildTasksFromSapSeed(SAP_SEED_ORDERS) : [];
           }
@@ -5781,6 +5971,169 @@
       }
     });
 
+    function toggleBannerDetails(bodyId, iconId, textId) {
+      const body = document.getElementById(bodyId);
+      const icon = document.getElementById(iconId);
+      const text = document.getElementById(textId);
+      if (!body) return;
+      const isHidden = body.classList.contains('hidden');
+      if (isHidden) {
+        body.classList.remove('hidden');
+        if (icon) icon.className = 'fa-solid fa-chevron-up text-[10px]';
+        if (text) text.textContent = 'Inklappen';
+      } else {
+        body.classList.add('hidden');
+        if (icon) icon.className = 'fa-solid fa-chevron-down text-[10px]';
+        if (text) text.textContent = 'Details tonen';
+      }
+    }
+
+    function setGanttZoomLevel(level) {
+      ganttZoomLevel = level;
+      ['hour', 'day', 'week'].forEach(lv => {
+        const b = document.getElementById('zoomBtn-' + lv);
+        if (!b) return;
+        if (lv === level) {
+          b.className = 'px-2 py-0.5 rounded-md text-[11px] font-bold bg-white dark:bg-[#00424F] text-slate-900 dark:text-[#95D600] shadow-sm transition-all';
+        } else {
+          b.className = 'px-2 py-0.5 rounded-md text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all';
+        }
+      });
+      renderAll();
+    }
+
+    function toggleCompactGanttRows() {
+      compactGanttRows = !compactGanttRows;
+      const lbl = document.getElementById('compactRowsToggleLabel');
+      const btn = document.getElementById('compactRowsToggleBtn');
+      if (lbl) lbl.textContent = compactGanttRows ? 'Normaal' : 'Compact';
+      if (btn) {
+        btn.classList.toggle('border-[#95D600]', compactGanttRows);
+      }
+      renderAll();
+    }
+
+    function scrollGanttToNow() {
+      const container = document.getElementById('ganttContainer');
+      if (!container || !lastCpmResult) return;
+      const viewStartH = Number.isFinite(lastCpmResult.viewStartHour) ? lastCpmResult.viewStartHour : 0;
+      const nowAbsH = (Date.now() - timelineOriginMs) / MS_PER_HOUR;
+      const maxAxisH = viewStartH + lastCpmResult.totalAxisHours;
+      let targetH = nowAbsH;
+      if (nowAbsH < viewStartH || nowAbsH > maxAxisH) {
+        const filtered = getFilteredTasks(lastCpmResult);
+        targetH = filtered.length > 0 ? Math.min(...filtered.map(t => t.es)) : viewStartH;
+        showToast('Huidige tijd valt buiten dit project — gesprongen naar start planning');
+      }
+      const targetPx = Math.max(0, (targetH - viewStartH) * getGanttHourWidthPx() - 120);
+      container.scrollTo({ left: targetPx, behavior: 'smooth' });
+    }
+
+    function toggleContractorCapacityPanel() {
+      contractorCapacityExpanded = !contractorCapacityExpanded;
+      const body = document.getElementById('contractorCapacityBody');
+      const txt = document.getElementById('capacityCollapseText');
+      if (body) body.classList.toggle('hidden', !contractorCapacityExpanded);
+      if (txt) txt.textContent = contractorCapacityExpanded ? 'Inklappen' : 'Uitklappen';
+    }
+
+    function renderContractorCapacityHistogram(cpm) {
+      const body = document.getElementById('contractorCapacityBody');
+      const summaryEl = document.getElementById('capacityHeaderSummary');
+      const badgeEl = document.getElementById('capacityOverlapBadge');
+      if (!body) return;
+
+      const filtered = getFilteredTasks(cpm);
+      if (filtered.length === 0) {
+        body.innerHTML = `<div class="text-xs text-slate-400">Geen taken actief in het huidige filter.</div>`;
+        if (summaryEl) summaryEl.textContent = '';
+        if (badgeEl) badgeEl.classList.add('hidden');
+        return;
+      }
+
+      // Groepeer taken per contractor en detecteer per uur hoeveel taken tegelijk lopen (dubbele boekingen)
+      const byContractor = new Map();
+      filtered.forEach(t => {
+        const cName = (t.contractor || 'Onbekend').trim();
+        if (!byContractor.has(cName)) byContractor.set(cName, []);
+        byContractor.get(cName).push(t);
+      });
+
+      let totalDoubleBookedContractors = 0;
+      const rowsHtml = [];
+
+      Array.from(byContractor.entries())
+        .sort((a, b) => a[0].localeCompare(b[0], 'nl'))
+        .forEach(([cName, cTasks]) => {
+          const cal = getContractorCalendar(cName);
+          const totalPlannedHrs = cTasks.reduce((s, x) => s + (Number(x.duration) || 0), 0);
+
+          // Bereken gelijktijdige taken per uur
+          const hourLoadMap = new Map();
+          cTasks.forEach(t => {
+            const sH = Math.floor(t.es);
+            const eH = Math.ceil(t.ef);
+            for (let h = sH; h < eH; h++) {
+              hourLoadMap.set(h, (hourLoadMap.get(h) || 0) + 1);
+            }
+          });
+
+          let peakConcurrent = 0;
+          let overlapHoursCount = 0;
+          hourLoadMap.forEach(cnt => {
+            if (cnt > peakConcurrent) peakConcurrent = cnt;
+            if (cnt > 1) overlapHoursCount++;
+          });
+
+          const hasOverlap = peakConcurrent > 1;
+          if (hasOverlap) totalDoubleBookedContractors++;
+
+          const cStyle = getContractorStyle(cName);
+          const statusBadge = hasOverlap
+            ? `<span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-400/50 text-[10px] font-extrabold"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Max ${peakConcurrent} tegelijk (${overlapHoursCount}u overlap)</span>`
+            : `<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[10px] font-bold"><i class="fa-solid fa-check mr-1"></i>Geen dubbele boeking</span>`;
+
+          // Mini-tijdlijnbalk met uren waarop deze contractor bezet / dubbel geboekt is
+          const axisStart = cpm.viewStartHour;
+          const axisSpan = Math.max(1, cpm.totalAxisHours);
+          const segments = [];
+          hourLoadMap.forEach((cnt, hr) => {
+            const leftPct = Math.max(0, Math.min(100, ((hr - axisStart) / axisSpan) * 100));
+            const widthPct = Math.max(0.4, (1 / axisSpan) * 100);
+            const segColor = cnt > 1 ? 'bg-amber-500' : cStyle.bg;
+            segments.push(`<span style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%" title="Uur ${hr - axisStart}: ${cnt} taak/taken actief" class="absolute top-0 bottom-0 ${segColor}"></span>`);
+          });
+
+          rowsHtml.push(`
+            <div class="p-2.5 rounded-xl bg-white dark:bg-slate-800/80 border ${hasOverlap ? 'border-amber-400/70 dark:border-amber-600/70' : 'border-slate-200 dark:border-slate-700/70'} flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+              <div class="flex items-center justify-between sm:justify-start gap-2.5 min-w-[230px]">
+                <span class="px-2 py-0.5 rounded border ${cStyle.badge} font-bold text-[11px]">${escapeHTML(cName)}</span>
+                <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400">${cTasks.length} taken • <strong>${totalPlannedHrs}u</strong> (${cal.daysPerWeek}d×${cal.hoursPerDay}u)</span>
+              </div>
+              <div class="flex-1 h-2.5 rounded-full bg-slate-200 dark:bg-slate-900 relative overflow-hidden min-w-[120px]">
+                ${segments.join('')}
+              </div>
+              <div class="shrink-0 flex items-center justify-end">
+                ${statusBadge}
+              </div>
+            </div>
+          `);
+        });
+
+      body.innerHTML = rowsHtml.join('');
+      if (summaryEl) {
+        summaryEl.textContent = `• ${byContractor.size} contractor(s) • ${totalDoubleBookedContractors > 0 ? totalDoubleBookedContractors + ' met gelijktijdige klussen' : 'Geen conflicten'}`;
+      }
+      if (badgeEl) {
+        if (totalDoubleBookedContractors > 0) {
+          badgeEl.textContent = `${totalDoubleBookedContractors} overlap`;
+          badgeEl.classList.remove('hidden');
+        } else {
+          badgeEl.classList.add('hidden');
+        }
+      }
+    }
+
     function renderAll() {
       sanitizeSelection();
       const cpm = calculateCriticalPath();
@@ -5789,8 +6142,10 @@
       updateFilterBarIndicators(cpm);
       renderDashboardAndChain(cpm);
       renderGantt(cpm);
+      renderContractorCapacityHistogram(cpm);
       renderOrdersAccordion(cpm);
       renderTable(cpm);
+      renderLiveActivitySidebar();
     }
 
     // =========================================================================
@@ -6679,7 +7034,8 @@
       return JSON.stringify({
         originMs: payloadObj.originMs,
         tasks: payloadObj.tasks,
-        calendars: payloadObj.calendars
+        calendars: payloadObj.calendars,
+        activityLog: payloadObj.activityLog || []
       });
     }
 
@@ -6701,6 +7057,7 @@
         originMs: timelineOriginMs,
         tasks: JSON.parse(JSON.stringify(tasks)),
         calendars: JSON.parse(JSON.stringify(contractorCalendars)),
+        activityLog: JSON.parse(JSON.stringify(activityLog.slice(0, 50))),
         updatedAt: Date.now(),
         updatedBy: fbUser.email || fbUser.uid
       };
@@ -6990,7 +7347,8 @@
         const incomingHash = computeStateSyncHash({
           originMs: Number.isFinite(Number(remote.originMs)) ? Number(remote.originMs) : timelineOriginMs,
           tasks: remote.tasks,
-          calendars: remote.calendars || contractorCalendars
+          calendars: remote.calendars || contractorCalendars,
+          activityLog: Array.isArray(remote.activityLog) ? remote.activityLog : []
         });
 
         if (incomingHash === fbLastPushedHash) return;
@@ -7000,6 +7358,7 @@
           timelineOriginMs = Number(remote.originMs);
         }
         tasks = remote.tasks;
+        activityLog = Array.isArray(remote.activityLog) ? remote.activityLog : [];
         if (remote.calendars && typeof remote.calendars === 'object') {
           contractorCalendars = { ...getDefaultContractorCalendars(), ...remote.calendars };
           saveCalendars(true);
