@@ -178,7 +178,17 @@
           <div>
             <div class="flex items-center gap-2 flex-wrap">
               <span id="headerRevisionBadge" class="text-[11px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#95D600]/20 text-[#95D600] border border-[#95D600]/40">26TS-002</span>
-              <h1 id="headerProjectTitle" class="text-base sm:text-lg font-extrabold tracking-tight text-white">STO Control — Orders &amp; Activiteiten Planner</h1>
+              <h1 id="headerProjectTitle" class="text-base sm:text-lg font-extrabold tracking-tight text-white">STO Control — Turnaround 2026</h1>
+              <!-- PROJECT WISSELAAR DROPDOWN -->
+              <div id="projectSwitcherWrap" class="flex items-center gap-1.5 ml-1">
+                <select id="activeProjectSelect" onchange="switchActiveProject(this.value)" title="Wissel tussen geautoriseerde projecten" class="clean-select h-8 pl-2.5 pr-7 rounded-lg bg-[#002E37] hover:bg-[#065768] text-white border border-[#95D600]/50 text-xs font-bold outline-none cursor-pointer transition-colors max-w-[230px] truncate">
+                  <option value="sto_turnaround_2026">Turnaround 2026 (Standaard)</option>
+                </select>
+                <button type="button" id="headerNewProjectBtn" onclick="openCloudSettingsModal(true)" title="Nieuw project aanmaken of rechten per project beheren" class="hidden h-8 px-2.5 rounded-lg bg-[#95D600] hover:bg-[#82BC00] text-[#00323C] text-xs font-extrabold items-center gap-1 shadow-sm transition-colors">
+                  <i class="fa-solid fa-folder-plus"></i>
+                  <span class="hidden xl:inline">Projecten</span>
+                </button>
+              </div>
             </div>
             <p class="text-xs text-slate-300 hidden sm:block">SAP Orders &amp; Taken Import • Kritiek Pad (Rode Draad), Werkkalenders &amp; PTW</p>
           </div>
@@ -1096,32 +1106,59 @@
           </div>
         </div>
 
-        <!-- RECHTENBEHEER PER GEBRUIKER (ALLEEN ZICHTBAAR VOOR BEHEERDER luuk.wattel@prezero.com) -->
-        <div id="roleManagerSection" class="hidden p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/70 space-y-3">
-          <div class="flex items-center justify-between gap-2">
+        <!-- PROJECTEN & RECHTENBEHEER PER PROJECT (ALLEEN ZICHTBAAR VOOR EIGENAAR luuk.wattel@prezero.com) -->
+        <div id="roleManagerSection" class="hidden space-y-4">
+          <!-- Blok 1: Projecten aanmaken & kiezen -->
+          <div class="p-4 rounded-2xl bg-[#00424F]/10 dark:bg-[#00424F]/60 border border-[#95D600]/40 space-y-3">
             <div>
-              <h4 class="text-xs sm:text-sm font-extrabold text-indigo-950 dark:text-indigo-100 flex items-center gap-1.5">
-                <i class="fa-solid fa-user-shield text-indigo-600 dark:text-indigo-400"></i>
-                <span>Gebruikersrechten Beheren (Kijken vs. Bewerken)</span>
+              <h4 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <i class="fa-solid fa-folder-tree text-[#95D600]"></i>
+                <span>Projecten Beheren (Meerdere afzonderlijke planningen)</span>
               </h4>
-              <p class="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
-                Nieuwe accounts hebben standaard <strong>Alleen kijken</strong>. Geef hier collega's bewerkrechten (maak het account ook aan in Firebase Authentication → Users).
+              <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+                Elk project heeft een eigen gescheiden planning en eigen toegangsrechten. Maak hier een nieuw project aan of selecteer welk project je wilt beheren.
               </p>
             </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="text" id="newProjectNameInput" placeholder="Naam nieuw project (bijv. Stop Lijn 2 - 2027)" class="flex-1 min-w-[200px] h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium outline-none focus:border-[#95D600]">
+              <button type="button" onclick="createNewProjectFromModal()" class="h-9 px-4 rounded-xl bg-[#95D600] hover:bg-[#82BC00] text-[#00323C] text-xs font-extrabold shadow-sm transition-colors flex items-center gap-1.5">
+                <i class="fa-solid fa-plus"></i>
+                <span>Nieuw Project</span>
+              </button>
+            </div>
+
+            <div id="projectsListContainer" class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 text-xs max-h-44 overflow-y-auto"></div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2">
-            <input type="email" id="newRoleEmailInput" placeholder="collega@prezero.com" class="flex-1 min-w-[200px] h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium outline-none focus:border-indigo-500">
-            <select id="newRoleLevelSelect" class="clean-select h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold outline-none cursor-pointer">
-              <option value="viewer">👁️ Alleen kijken</option>
-              <option value="editor">✏️ Mag bewerken</option>
-            </select>
-            <button type="button" onclick="assignUserRoleFromModal()" class="h-9 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition-colors">
-              Recht opslaan
-            </button>
-          </div>
+          <!-- Blok 2: Toegang & rechten per geselecteerd project -->
+          <div class="p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/70 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 class="text-xs sm:text-sm font-extrabold text-indigo-950 dark:text-indigo-100 flex items-center gap-1.5">
+                  <i class="fa-solid fa-user-shield text-indigo-600 dark:text-indigo-400"></i>
+                  <span>Toegang voor project: <span id="roleTargetProjectLabel" class="underline text-[#95D600]">Turnaround 2026</span></span>
+                </h4>
+                <p class="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                  Collega's zien alléén projecten waarvoor je ze hier toegang geeft (maak het account ook aan in Firebase Authentication → Users).
+                </p>
+              </div>
+              <select id="roleManageProjectSelect" onchange="onRoleManageProjectSelectChange(this.value)" class="clean-select h-8 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold outline-none cursor-pointer"></select>
+            </div>
 
-          <div id="roleUsersListContainer" class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 text-xs max-h-48 overflow-y-auto"></div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="email" id="newRoleEmailInput" placeholder="collega@prezero.com" class="flex-1 min-w-[200px] h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium outline-none focus:border-indigo-500">
+              <select id="newRoleLevelSelect" class="clean-select h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold outline-none cursor-pointer">
+                <option value="viewer">👁️ Alleen kijken</option>
+                <option value="editor">✏️ Mag bewerken</option>
+              </select>
+              <button type="button" onclick="assignUserRoleFromModal()" class="h-9 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition-colors">
+                Toegang opslaan
+              </button>
+            </div>
+
+            <div id="roleUsersListContainer" class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 text-xs max-h-48 overflow-y-auto"></div>
+          </div>
         </div>
 
         <!-- TECHNISCHE FIREBASE CONFIGURATIE (STRIKT ALLEEN ZICHTBAAR VOOR BEHEERDER luuk.wattel@prezero.com) -->
@@ -4949,6 +4986,7 @@
       // Tabblad 3: Export- & Filterverantwoording (unieke stempel met naam + datum + tijd)
       const filterInfoRows = [
         { 'Parameter': 'Organisatie', 'Waarde': 'PreZero — STO Control' },
+        { 'Parameter': 'Project', 'Waarde': getAllProjectsCatalog()[fbRoomPath]?.name || fbRoomPath },
         { 'Parameter': 'Gedownload door', 'Waarde': downloaderName },
         { 'Parameter': 'Download Datum & Tijd', 'Waarde': dlStamp.displayNL },
         { 'Parameter': 'Unieke Export-ID', 'Waarde': `${dlStamp.fileSlug}_${downloaderSlug}` },
@@ -5084,9 +5122,14 @@
       showToast('SAP demo-orders en taken hersteld');
     }
 
+    function getProjectStorageKey() {
+      const pid = (typeof fbRoomPath === 'string' && fbRoomPath) ? fbRoomPath : 'sto_turnaround_2026';
+      return `${STORAGE_KEY}_${pid}`;
+    }
+
     function saveTasks(skipCloud = false) {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        localStorage.setItem(getProjectStorageKey(), JSON.stringify({
           originMs: timelineOriginMs,
           tasks
         }));
@@ -5098,27 +5141,32 @@
       }
     }
 
-    function loadTasks() {
+    function loadTasks(useSeedFallback = true) {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        // Migreer eenmalig oude v3 opslag voor het standaardproject sto_turnaround_2026
+        const scopedKey = getProjectStorageKey();
+        let raw = localStorage.getItem(scopedKey);
+        if (!raw && fbRoomPath === 'sto_turnaround_2026') {
+          raw = localStorage.getItem(STORAGE_KEY);
+        }
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed)) {
-            tasks = parsed.length > 0 ? parsed : buildTasksFromSapSeed(SAP_SEED_ORDERS);
-          } else if (parsed && Array.isArray(parsed.tasks) && parsed.tasks.length > 0) {
+            tasks = parsed.length > 0 ? parsed : (useSeedFallback ? buildTasksFromSapSeed(SAP_SEED_ORDERS) : []);
+          } else if (parsed && Array.isArray(parsed.tasks)) {
             if (Number.isFinite(Number(parsed.originMs))) {
               timelineOriginMs = Number(parsed.originMs);
             }
             tasks = parsed.tasks;
           } else {
-            tasks = buildTasksFromSapSeed(SAP_SEED_ORDERS);
+            tasks = useSeedFallback ? buildTasksFromSapSeed(SAP_SEED_ORDERS) : [];
           }
         } else {
-          tasks = buildTasksFromSapSeed(SAP_SEED_ORDERS);
-          saveTasks();
+          tasks = useSeedFallback ? buildTasksFromSapSeed(SAP_SEED_ORDERS) : [];
+          if (tasks.length > 0) saveTasks(true);
         }
       } catch (e) {
-        tasks = buildTasksFromSapSeed(SAP_SEED_ORDERS);
+        tasks = useSeedFallback ? buildTasksFromSapSeed(SAP_SEED_ORDERS) : [];
       }
       sanitizeTasksGraph();
     }
@@ -5192,19 +5240,27 @@
     };
     const SUPER_ADMIN_EMAILS = ['luuk.wattel@prezero.com'];
 
+    const DEFAULT_PROJECT_ID = 'sto_turnaround_2026';
+    const DEFAULT_PROJECT_NAME = 'Turnaround 2026 (Standaard)';
+
     let fbApp = null;
     let fbAuth = null;
     let fbDb = null;
     let fbUser = null;
     let fbDbRef = null;
     let fbActiveConfig = null;
-    let fbRoomPath = 'sto_turnaround_2026';
+    let fbRoomPath = DEFAULT_PROJECT_ID;
     let fbPushTimer = null;
     let fbLastPushedHash = '';
     let fbOfflineBypass = false;
-    let fbCurrentUserRole = 'viewer'; // 'admin' | 'editor' | 'viewer'
-    let fbRolesMap = {}; // { [emailKey]: { email, role, updatedBy, updatedAt } }
+    let fbCurrentUserRole = 'viewer'; // 'admin' | 'editor' | 'viewer' | 'none'
+    let fbLegacyRolesMap = {}; // { [emailKey]: { email, role } } (backward-compatible)
+    let fbProjectRolesMap = {}; // { [projectId]: { [emailKey]: { email, role, updatedBy, updatedAt } } }
+    let fbProjectsMap = {}; // { [projectId]: { id, name, createdBy, createdAt } }
     let fbRolesRef = null;
+    let fbProjectRolesRef = null;
+    let fbProjectsRef = null;
+    let fbManageRoleProjectId = DEFAULT_PROJECT_ID;
 
     function emailToFirebaseKey(email) {
       return String(email || '').trim().toLowerCase().replace(/\./g, ',');
@@ -5215,9 +5271,71 @@
       return SUPER_ADMIN_EMAILS.includes(clean);
     }
 
+    function slugifyProjectId(name) {
+      const base = String(name || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '');
+      return base ? `proj_${base}_${Date.now().toString(36).slice(-4)}` : `proj_${Date.now().toString(36)}`;
+    }
+
+    function getAllProjectsCatalog() {
+      const catalog = {
+        [DEFAULT_PROJECT_ID]: {
+          id: DEFAULT_PROJECT_ID,
+          name: (fbProjectsMap && fbProjectsMap[DEFAULT_PROJECT_ID]?.name) || DEFAULT_PROJECT_NAME,
+          isDefault: true
+        }
+      };
+      Object.keys(fbProjectsMap || {}).forEach(pid => {
+        const item = fbProjectsMap[pid];
+        if (item && item.name) {
+          catalog[pid] = {
+            id: pid,
+            name: item.name,
+            createdBy: item.createdBy || '',
+            createdAt: item.createdAt || 0,
+            isDefault: pid === DEFAULT_PROJECT_ID
+          };
+        }
+      });
+      return catalog;
+    }
+
+    function getUserRoleForProject(email, projectId) {
+      if (!email) return 'none';
+      if (isSuperAdminEmail(email)) return 'admin';
+      const key = emailToFirebaseKey(email);
+      const projUsers = fbProjectRolesMap && fbProjectRolesMap[projectId];
+      if (projUsers && projUsers[key] && projUsers[key].role) {
+        const r = projUsers[key].role;
+        return (r === 'admin' || r === 'editor' || r === 'viewer') ? r : 'none';
+      }
+      // Backward-compatibiliteit voor rechten die eerder in sto_roles stonden op het hoofdproject
+      if (projectId === DEFAULT_PROJECT_ID && fbLegacyRolesMap && fbLegacyRolesMap[key] && fbLegacyRolesMap[key].role) {
+        const lr = fbLegacyRolesMap[key].role;
+        return (lr === 'admin' || lr === 'editor' || lr === 'viewer') ? lr : 'none';
+      }
+      return 'none';
+    }
+
+    function getAccessibleProjectsForCurrentUser() {
+      const catalog = getAllProjectsCatalog();
+      const allIds = Object.keys(catalog);
+      if (!fbUser) return [catalog[DEFAULT_PROJECT_ID]];
+      if (isSuperAdminEmail(fbUser.email)) {
+        return allIds.map(pid => catalog[pid]);
+      }
+      return allIds
+        .filter(pid => {
+          const r = getUserRoleForProject(fbUser.email, pid);
+          return r === 'admin' || r === 'editor' || r === 'viewer';
+        })
+        .map(pid => catalog[pid]);
+    }
+
     function canCurrentUserEdit() {
-      // Als er niet via Firebase is ingelogd (puur offline demo) mag lokaal gewerkt worden;
-      // Zodra via Firebase is ingelogd: alleen 'admin' of 'editor' mag wijzigen!
       if (!fbAuth || !fbUser) return true;
       return fbCurrentUserRole === 'admin' || fbCurrentUserRole === 'editor';
     }
@@ -5236,17 +5354,90 @@
         fbCurrentUserRole = 'admin';
         return;
       }
-      const key = emailToFirebaseKey(fbUser.email);
-      const entry = fbRolesMap && fbRolesMap[key];
-      const assigned = entry && entry.role ? entry.role : 'viewer';
-      fbCurrentUserRole = (assigned === 'admin' || assigned === 'editor') ? assigned : 'viewer';
+      fbCurrentUserRole = getUserRoleForProject(fbUser.email, fbRoomPath);
+    }
+
+    function updateProjectSelectorUI() {
+      const sel = document.getElementById('activeProjectSelect');
+      const headerTitle = document.getElementById('headerProjectTitle');
+      const newProjBtn = document.getElementById('headerNewProjectBtn');
+      const isAdmin = canCurrentUserManageRoles();
+
+      if (newProjBtn) {
+        if (isAdmin) {
+          newProjBtn.classList.remove('hidden');
+          newProjBtn.classList.add('inline-flex');
+        } else {
+          newProjBtn.classList.add('hidden');
+          newProjBtn.classList.remove('inline-flex');
+        }
+      }
+
+      const accessible = getAccessibleProjectsForCurrentUser();
+      const catalog = getAllProjectsCatalog();
+
+      if (sel) {
+        if (accessible.length === 0) {
+          sel.innerHTML = `<option value="">Geen projecttoegang</option>`;
+          sel.disabled = true;
+        } else {
+          sel.disabled = false;
+          sel.innerHTML = accessible.map(p => {
+            const role = fbUser ? getUserRoleForProject(fbUser.email, p.id) : 'editor';
+            const badge = role === 'admin' ? ' (Eigenaar)' : (role === 'editor' ? ' (Bewerken)' : ' (Kijken)');
+            return `<option value="${escapeHTML(p.id)}" ${p.id === fbRoomPath ? 'selected' : ''}>${escapeHTML(p.name)}${fbUser ? badge : ''}</option>`;
+          }).join('');
+        }
+      }
+
+      const activeProjObj = catalog[fbRoomPath] || accessible[0];
+      if (headerTitle) {
+        headerTitle.textContent = activeProjObj
+          ? `STO Control — ${activeProjObj.name}`
+          : 'STO Control — Geen project geselecteerd';
+      }
+    }
+
+    function switchActiveProject(newProjectId) {
+      if (!newProjectId || newProjectId === fbRoomPath) return;
+      if (fbUser && !isSuperAdminEmail(fbUser.email)) {
+        const role = getUserRoleForProject(fbUser.email, newProjectId);
+        if (role === 'none') {
+          showToast('Je hebt geen toegang tot dit project', true);
+          updateProjectSelectorUI();
+          return;
+        }
+      }
+
+      fbRoomPath = newProjectId;
+      fbManageRoleProjectId = newProjectId;
+      localStorage.setItem(FIREBASE_ROOM_KEY, newProjectId);
+      fbLastPushedHash = '';
+      selectedTaskIds.clear();
+      lastSelectedRowIndex = null;
+      expandedOrders.clear();
+
+      recomputeCurrentUserRole();
+      updateProjectSelectorUI();
+      const shortUser = (fbUser?.email || '').split('@')[0];
+      updateCloudHeaderUI('connected', shortUser);
+      applyReadOnlyPermissionsUI();
+
+      // Laad lokale cache van dit project (indien aanwezig, anders leeg tot cloud-snapshot binnenkomt)
+      loadTasks(newProjectId === DEFAULT_PROJECT_ID);
+      renderAll();
+
+      // Verbind realtime listener met het gekozen projectpad
+      attachRealtimeDatabaseListener();
+      const projName = getAllProjectsCatalog()[newProjectId]?.name || newProjectId;
+      showToast(`Gewisseld naar project: ${projName}`);
     }
 
     function applyReadOnlyPermissionsUI() {
       const editable = canCurrentUserEdit();
+      const hasAccess = !fbUser || fbCurrentUserRole !== 'none';
       document.body.classList.toggle('sto-readonly-mode', !editable);
 
-      // Verberg of vergrendel bewerk-knoppen in de hoofdinterface bij Alleen-lezen
       const topWriteSelectors = [
         'button[onclick="openSapImportModal()"]',
         'button[onclick="openCalendarsModal()"]',
@@ -5257,7 +5448,7 @@
       ];
       topWriteSelectors.forEach(sel => {
         document.querySelectorAll(sel).forEach(el => {
-          if (editable) {
+          if (editable && hasAccess) {
             el.classList.remove('hidden');
           } else {
             el.classList.add('hidden');
@@ -5265,7 +5456,6 @@
         });
       });
 
-      // Banner voor Alleen-lezen modus tonen/verbergen
       let roBanner = document.getElementById('readOnlyModeBanner');
       if (!roBanner) {
         const mainEl = document.querySelector('main');
@@ -5273,22 +5463,36 @@
           roBanner = document.createElement('section');
           roBanner.id = 'readOnlyModeBanner';
           roBanner.className = 'hidden bg-sky-50 dark:bg-sky-950/50 border border-sky-300 dark:border-sky-800/70 rounded-2xl px-4 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs';
-          roBanner.innerHTML = `
-            <div class="flex items-center gap-2.5 text-sky-900 dark:text-sky-200">
-              <i class="fa-solid fa-eye text-sky-600 dark:text-sky-400"></i>
-              <span><strong>Alleen-lezen modus:</strong> Je bekijkt deze planning met kijkrechten. Je kunt filters gebruiken en Excel/PDF exporteren, maar geen wijzigingen opslaan.</span>
-            </div>
-            <span class="font-mono text-[11px] text-sky-700 dark:text-sky-300">Beheerder: luuk.wattel@prezero.com</span>
-          `;
           mainEl.insertBefore(roBanner, mainEl.firstChild);
         }
       }
       if (roBanner) {
-        if (!editable && fbUser) roBanner.classList.remove('hidden');
-        else roBanner.classList.add('hidden');
+        if (fbUser && !hasAccess) {
+          roBanner.className = 'bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 rounded-2xl px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs';
+          roBanner.innerHTML = `
+            <div class="flex items-center gap-2.5 text-amber-950 dark:text-amber-200">
+              <i class="fa-solid fa-lock text-amber-600 dark:text-amber-400"></i>
+              <span><strong>Geen projecttoegang:</strong> Jouw account (<strong>${escapeHTML(fbUser.email)}</strong>) is nog aan geen enkel project gekoppeld.</span>
+            </div>
+            <span class="font-mono text-[11px] text-amber-800 dark:text-amber-300">Vraag toegang aan bij eigenaar: luuk.wattel@prezero.com</span>
+          `;
+          roBanner.classList.remove('hidden');
+        } else if (fbUser && !editable) {
+          roBanner.className = 'bg-sky-50 dark:bg-sky-950/50 border border-sky-300 dark:border-sky-800/70 rounded-2xl px-4 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs';
+          roBanner.innerHTML = `
+            <div class="flex items-center gap-2.5 text-sky-900 dark:text-sky-200">
+              <i class="fa-solid fa-eye text-sky-600 dark:text-sky-400"></i>
+              <span><strong>Alleen-lezen modus:</strong> Je bekijkt dit project met kijkrechten. Je kunt filters gebruiken en Excel/PDF exporteren, maar geen wijzigingen opslaan.</span>
+            </div>
+            <span class="font-mono text-[11px] text-sky-700 dark:text-sky-300">Eigenaar: luuk.wattel@prezero.com</span>
+          `;
+          roBanner.classList.remove('hidden');
+        } else {
+          roBanner.classList.add('hidden');
+        }
       }
 
-      // Werk ook de weergave van het rechtenbeheer-paneel in de modal bij
+      updateProjectSelectorUI();
       renderRoleManagerList();
     }
 
@@ -5358,11 +5562,97 @@
       return null;
     }
 
+    function onRoleManageProjectSelectChange(projectId) {
+      if (!projectId) return;
+      fbManageRoleProjectId = projectId;
+      renderRoleManagerList();
+    }
+
+    async function createNewProjectFromModal() {
+      if (!canCurrentUserManageRoles() || !fbDb) return;
+      const inp = document.getElementById('newProjectNameInput');
+      const rawName = (inp?.value || '').trim();
+      if (!rawName) {
+        showToast('Vul eerst een naam in voor het nieuwe project', true);
+        return;
+      }
+      const newId = slugifyProjectId(rawName);
+      try {
+        await fbDb.ref(`sto_projects/${newId}`).set({
+          id: newId,
+          name: rawName,
+          createdBy: fbUser.email,
+          createdAt: Date.now()
+        });
+        inp.value = '';
+        fbManageRoleProjectId = newId;
+        switchActiveProject(newId);
+        renderRoleManagerList();
+        showToast(`Nieuw project "${rawName}" aangemaakt en geopend`);
+      } catch (err) {
+        console.error(err);
+        showToast('Kon project niet aanmaken: controleer Firebase Rules op sto_projects', true);
+      }
+    }
+
+    async function renameProjectInFirebase(projectId) {
+      if (!canCurrentUserManageRoles() || !fbDb) return;
+      const catalog = getAllProjectsCatalog();
+      const currentName = catalog[projectId]?.name || projectId;
+      const nextName = prompt('Nieuwe projectnaam:', currentName);
+      if (!nextName || !nextName.trim() || nextName.trim() === currentName) return;
+      try {
+        await fbDb.ref(`sto_projects/${projectId}`).update({
+          id: projectId,
+          name: nextName.trim(),
+          updatedBy: fbUser.email,
+          updatedAt: Date.now()
+        });
+        updateProjectSelectorUI();
+        renderRoleManagerList();
+        showToast(`Projectnaam gewijzigd naar "${nextName.trim()}"`);
+      } catch (err) {
+        console.error(err);
+        showToast('Kon projectnaam niet opslaan', true);
+      }
+    }
+
+    async function deleteProjectInFirebase(projectId) {
+      if (!canCurrentUserManageRoles() || !fbDb) return;
+      if (projectId === DEFAULT_PROJECT_ID) {
+        showToast('Het standaard hoofdproject kan niet worden verwijderd', true);
+        return;
+      }
+      const catalog = getAllProjectsCatalog();
+      const projName = catalog[projectId]?.name || projectId;
+      if (!confirm(`Weet je zeker dat je project "${projName}" inclusief alle bijbehorende taken en toegangsrechten wilt verwijderen?`)) {
+        return;
+      }
+      try {
+        await fbDb.ref(`sto_projects/${projectId}`).remove();
+        await fbDb.ref(`sto_project_roles/${projectId}`).remove();
+        await fbDb.ref(`sto_rooms/${projectId}`).remove();
+        localStorage.removeItem(`${STORAGE_KEY}_${projectId}`);
+        if (fbRoomPath === projectId) {
+          switchActiveProject(DEFAULT_PROJECT_ID);
+        }
+        fbManageRoleProjectId = fbRoomPath;
+        renderRoleManagerList();
+        showToast(`Project "${projName}" verwijderd`);
+      } catch (err) {
+        console.error(err);
+        showToast('Kon project niet verwijderen', true);
+      }
+    }
+
     function renderRoleManagerList() {
       const section = document.getElementById('roleManagerSection');
       const cfgSection = document.getElementById('adminFirebaseConfigSection');
       const nonAdminFooter = document.getElementById('nonAdminCloudFooter');
       const container = document.getElementById('roleUsersListContainer');
+      const projListContainer = document.getElementById('projectsListContainer');
+      const projManageSel = document.getElementById('roleManageProjectSelect');
+      const projTargetLabel = document.getElementById('roleTargetProjectLabel');
       const syncBtn = document.getElementById('manualSyncNowBtn');
       const isAdmin = canCurrentUserManageRoles();
 
@@ -5394,20 +5684,73 @@
 
       section.classList.remove('hidden');
 
+      const catalog = getAllProjectsCatalog();
+      const allProjectIds = Object.keys(catalog);
+      if (!catalog[fbManageRoleProjectId]) {
+        fbManageRoleProjectId = fbRoomPath && catalog[fbRoomPath] ? fbRoomPath : DEFAULT_PROJECT_ID;
+      }
+
+      // 1. Render lijst van alle projecten
+      if (projListContainer) {
+        projListContainer.innerHTML = allProjectIds.map(pid => {
+          const p = catalog[pid];
+          const isCurrent = pid === fbRoomPath;
+          const userCount = Object.keys((fbProjectRolesMap && fbProjectRolesMap[pid]) || {}).length;
+          return `
+            <div class="px-3 py-2 flex items-center justify-between gap-2 ${isCurrent ? 'bg-[#95D600]/10' : ''}">
+              <div class="min-w-0 flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full ${isCurrent ? 'bg-[#95D600]' : 'bg-slate-400'} shrink-0"></span>
+                <span class="font-bold text-slate-900 dark:text-white truncate">${escapeHTML(p.name)}</span>
+                <span class="text-[10px] font-mono text-slate-500 dark:text-slate-400 shrink-0">(${userCount} ${userCount === 1 ? 'collega' : 'collega’s'})</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${!isCurrent ? `<button type="button" onclick="switchActiveProject('${escapeHTML(pid)}'); closeCloudSettingsModal();" class="px-2.5 py-1 rounded-lg bg-[#00424F] hover:bg-[#065768] text-white text-[11px] font-bold">Openen</button>` : `<span class="px-2 py-0.5 rounded bg-[#95D600] text-[#00323C] text-[10px] font-extrabold">Actief</span>`}
+                <button type="button" onclick="renameProjectInFirebase('${escapeHTML(pid)}')" title="Projectnaam wijzigen" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                  <i class="fa-solid fa-pen text-[11px]"></i>
+                </button>
+                ${!p.isDefault ? `<button type="button" onclick="deleteProjectInFirebase('${escapeHTML(pid)}')" title="Project verwijderen" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors"><i class="fa-solid fa-trash-can text-[11px]"></i></button>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // 2. Vul dropdown voor project-selectie in rechtenbeheer
+      if (projManageSel) {
+        projManageSel.innerHTML = allProjectIds.map(pid =>
+          `<option value="${escapeHTML(pid)}" ${pid === fbManageRoleProjectId ? 'selected' : ''}>${escapeHTML(catalog[pid].name)}</option>`
+        ).join('');
+      }
+      if (projTargetLabel) {
+        projTargetLabel.textContent = catalog[fbManageRoleProjectId]?.name || fbManageRoleProjectId;
+      }
+
+      // 3. Render gebruikersrechten voor het geselecteerde project
       const entries = [];
-      // Voeg hoofdbeheerder(s) altijd bovenaan toe
       SUPER_ADMIN_EMAILS.forEach(adminMail => {
         entries.push({ email: adminMail, role: 'admin', isFixedAdmin: true });
       });
 
-      Object.keys(fbRolesMap || {}).sort().forEach(k => {
-        const item = fbRolesMap[k];
-        if (!item || !item.email) return;
-        const lower = item.email.toLowerCase();
+      const projRoles = (fbProjectRolesMap && fbProjectRolesMap[fbManageRoleProjectId]) || {};
+      const mergedEmails = new Map();
+      Object.keys(projRoles).forEach(k => {
+        if (projRoles[k]?.email) mergedEmails.set(projRoles[k].email.toLowerCase(), projRoles[k].role);
+      });
+      if (fbManageRoleProjectId === DEFAULT_PROJECT_ID) {
+        Object.keys(fbLegacyRolesMap || {}).forEach(k => {
+          const item = fbLegacyRolesMap[k];
+          if (item?.email && !mergedEmails.has(item.email.toLowerCase())) {
+            mergedEmails.set(item.email.toLowerCase(), item.role);
+          }
+        });
+      }
+
+      Array.from(mergedEmails.keys()).sort().forEach(lower => {
         if (SUPER_ADMIN_EMAILS.includes(lower)) return;
+        const r = mergedEmails.get(lower);
         entries.push({
           email: lower,
-          role: item.role === 'editor' ? 'editor' : 'viewer',
+          role: r === 'editor' ? 'editor' : 'viewer',
           isFixedAdmin: false
         });
       });
@@ -5417,7 +5760,7 @@
           return `
             <div class="px-3 py-2 flex items-center justify-between gap-2">
               <span class="font-mono font-bold text-slate-900 dark:text-white truncate">${escapeHTML(ent.email)}</span>
-              <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-extrabold shrink-0">Beheerder (Bewerken)</span>
+              <span class="px-2 py-0.5 rounded-md bg-[#95D600] text-[#00323C] text-[10px] font-extrabold shrink-0">Eigenaar (Alle projecten)</span>
             </div>
           `;
         }
@@ -5429,7 +5772,7 @@
                 <option value="viewer" ${ent.role === 'viewer' ? 'selected' : ''}>👁️ Alleen kijken</option>
                 <option value="editor" ${ent.role === 'editor' ? 'selected' : ''}>✏️ Mag bewerken</option>
               </select>
-              <button type="button" onclick="removeUserRoleFromFirebase('${escapeHTML(ent.email)}')" title="Verwijder uit lijst" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors">
+              <button type="button" onclick="removeUserRoleFromFirebase('${escapeHTML(ent.email)}')" title="Toegang tot dit project intrekken" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors">
                 <i class="fa-solid fa-trash-can text-[11px]"></i>
               </button>
             </div>
@@ -5459,29 +5802,37 @@
       if (!canCurrentUserManageRoles() || !fbDb) return;
       const cleanEmail = String(email || '').trim().toLowerCase();
       const key = emailToFirebaseKey(cleanEmail);
+      const targetProjId = fbManageRoleProjectId || fbRoomPath || DEFAULT_PROJECT_ID;
+      const projName = getAllProjectsCatalog()[targetProjId]?.name || targetProjId;
       try {
-        await fbDb.ref(`sto_roles/${key}`).set({
+        await fbDb.ref(`sto_project_roles/${targetProjId}/${key}`).set({
           email: cleanEmail,
           role: newRole === 'editor' ? 'editor' : 'viewer',
           updatedBy: fbUser.email,
           updatedAt: Date.now()
         });
-        showToast(`Rechten voor ${cleanEmail}: ${newRole === 'editor' ? 'Mag bewerken' : 'Alleen kijken'}`);
+        showToast(`${cleanEmail} → ${newRole === 'editor' ? 'Mag bewerken' : 'Alleen kijken'} in "${projName}"`);
       } catch (err) {
         console.error(err);
-        showToast('Kon rechten niet opslaan: controleer Firebase Rules op sto_roles', true);
+        showToast('Kon projectrechten niet opslaan: controleer Firebase Rules op sto_project_roles', true);
       }
     }
 
     async function removeUserRoleFromFirebase(email) {
       if (!canCurrentUserManageRoles() || !fbDb) return;
-      const key = emailToFirebaseKey(email);
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      const key = emailToFirebaseKey(cleanEmail);
+      const targetProjId = fbManageRoleProjectId || fbRoomPath || DEFAULT_PROJECT_ID;
+      const projName = getAllProjectsCatalog()[targetProjId]?.name || targetProjId;
       try {
-        await fbDb.ref(`sto_roles/${key}`).remove();
-        showToast(`${email} teruggezet naar standaard (Alleen kijken)`);
+        await fbDb.ref(`sto_project_roles/${targetProjId}/${key}`).remove();
+        if (targetProjId === DEFAULT_PROJECT_ID) {
+          await fbDb.ref(`sto_roles/${key}`).remove();
+        }
+        showToast(`Toegang van ${cleanEmail} tot "${projName}" ingetrokken`);
       } catch (err) {
         console.error(err);
-        showToast('Fout bij verwijderen rol', true);
+        showToast('Fout bij intrekken projecttoegang', true);
       }
     }
 
@@ -5496,14 +5847,20 @@
 
       if (state === 'connected') {
         const editable = canCurrentUserEdit();
+        const hasAccess = fbCurrentUserRole !== 'none';
         const roleTag = fbCurrentUserRole === 'admin'
-          ? 'Beheerder'
-          : (editable ? 'Bewerken' : 'Alleen kijken');
+          ? 'Eigenaar'
+          : (editable ? 'Bewerken' : (hasAccess ? 'Alleen kijken' : 'Geen toegang'));
+        const projName = getAllProjectsCatalog()[fbRoomPath]?.name || fbRoomPath;
 
-        if (editable) {
-          dot.className = 'h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse';
+        if (!hasAccess) {
+          dot.className = 'h-2.5 w-2.5 rounded-full bg-amber-500';
+          label.textContent = detailText ? `${detailText} • Geen projecttoegang` : 'Geen projecttoegang';
+          btn.className = 'flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all border shadow-sm bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800';
+        } else if (editable) {
+          dot.className = 'h-2.5 w-2.5 rounded-full bg-[#95D600] animate-pulse';
           label.textContent = detailText ? `Live • ${detailText} (${roleTag})` : `Live (${roleTag})`;
-          btn.className = 'flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all border shadow-sm bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800';
+          btn.className = 'flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all border shadow-sm bg-emerald-50 hover:bg-emerald-100 dark:bg-[#002E37] dark:hover:bg-[#065768] text-emerald-900 dark:text-[#95D600] border-emerald-300 dark:border-[#95D600]/40';
         } else {
           dot.className = 'h-2.5 w-2.5 rounded-full bg-sky-500';
           label.textContent = detailText ? `${detailText} • Alleen kijken` : 'Alleen kijken';
@@ -5512,7 +5869,7 @@
 
         if (activeBox && emailEl) {
           activeBox.classList.remove('hidden');
-          emailEl.textContent = `${fbUser?.email || ''} • Rol: ${roleTag} • Ruimte: ${fbRoomPath}`;
+          emailEl.textContent = `${fbUser?.email || ''} • Rol: ${roleTag} • Project: ${projName}`;
         }
       } else if (state === 'auth_required') {
         dot.className = 'h-2.5 w-2.5 rounded-full bg-amber-500';
@@ -5735,25 +6092,70 @@
       }
     }
 
+    function handleProjectsOrRolesUpdated() {
+      const prevRole = fbCurrentUserRole;
+      const accessible = getAccessibleProjectsForCurrentUser();
+
+      // Als de gebruiker nog op een project staat waar hij/zij geen toegang toe heeft, schakel automatisch naar het eerste toegankelijke project (of leeg)
+      if (fbUser && !isSuperAdminEmail(fbUser.email)) {
+        const hasCurrentAccess = accessible.some(p => p.id === fbRoomPath);
+        if (!hasCurrentAccess && accessible.length > 0) {
+          fbRoomPath = accessible[0].id;
+          fbManageRoleProjectId = fbRoomPath;
+          localStorage.setItem(FIREBASE_ROOM_KEY, fbRoomPath);
+          fbLastPushedHash = '';
+          loadTasks(fbRoomPath === DEFAULT_PROJECT_ID);
+          attachRealtimeDatabaseListener();
+        }
+      }
+
+      recomputeCurrentUserRole();
+      if (fbUser && !isSuperAdminEmail(fbUser.email) && fbCurrentUserRole === 'none') {
+        // Gebruiker heeft op geen enkel project rechten -> leeg weergave
+        if (fbDbRef) {
+          fbDbRef.off();
+          fbDbRef = null;
+        }
+        tasks = [];
+      }
+
+      const shortUser = (fbUser?.email || '').split('@')[0];
+      updateCloudHeaderUI('connected', shortUser);
+      applyReadOnlyPermissionsUI();
+      if (prevRole !== fbCurrentUserRole) {
+        renderAll();
+      }
+    }
+
     function attachRolesListener() {
       if (!fbDb || !fbUser) return;
       if (fbRolesRef) fbRolesRef.off();
+      if (fbProjectRolesRef) fbProjectRolesRef.off();
+      if (fbProjectsRef) fbProjectsRef.off();
+
+      fbProjectsRef = fbDb.ref('sto_projects');
+      fbProjectsRef.on('value', (snap) => {
+        fbProjectsMap = snap.val() || {};
+        handleProjectsOrRolesUpdated();
+      }, (err) => {
+        console.warn('Kon sto_projects niet lezen:', err);
+      });
+
+      fbProjectRolesRef = fbDb.ref('sto_project_roles');
+      fbProjectRolesRef.on('value', (snap) => {
+        fbProjectRolesMap = snap.val() || {};
+        handleProjectsOrRolesUpdated();
+      }, (err) => {
+        console.warn('Kon sto_project_roles niet lezen:', err);
+      });
 
       fbRolesRef = fbDb.ref('sto_roles');
       fbRolesRef.on('value', (snap) => {
-        fbRolesMap = snap.val() || {};
-        const prevRole = fbCurrentUserRole;
-        recomputeCurrentUserRole();
-        const shortUser = (fbUser?.email || '').split('@')[0];
-        updateCloudHeaderUI('connected', shortUser);
-        applyReadOnlyPermissionsUI();
-        if (prevRole !== fbCurrentUserRole) {
-          renderAll();
-        }
+        fbLegacyRolesMap = snap.val() || {};
+        handleProjectsOrRolesUpdated();
       }, (err) => {
         console.warn('Kon sto_roles niet lezen:', err);
-        recomputeCurrentUserRole();
-        applyReadOnlyPermissionsUI();
+        handleProjectsOrRolesUpdated();
       });
     }
 
@@ -5761,17 +6163,27 @@
       if (!fbDb || !fbUser) return;
       if (fbDbRef) fbDbRef.off();
 
+      // Controleer of gebruiker toegang heeft tot fbRoomPath voordat we data ophalen
+      if (!isSuperAdminEmail(fbUser.email) && getUserRoleForProject(fbUser.email, fbRoomPath) === 'none') {
+        tasks = [];
+        renderAll();
+        return;
+      }
+
       fbDbRef = fbDb.ref(`sto_rooms/${fbRoomPath}`);
       let initialSnapshotHandled = false;
 
       fbDbRef.on('value', (snapshot) => {
         const remote = snapshot.val();
         if (!remote || !Array.isArray(remote.tasks)) {
-          // Database is nog leeg -> upload alleen als deze gebruiker bewerkrechten heeft
+          // Database voor dit project is nog leeg -> upload alleen voor het standaardproject als deze gebruiker bewerkrechten heeft
           if (!initialSnapshotHandled) {
             initialSnapshotHandled = true;
-            if (canCurrentUserEdit()) {
+            if (canCurrentUserEdit() && tasks.length > 0) {
               pushLocalStateToFirebase(false);
+            } else {
+              tasks = [];
+              renderAll();
             }
           }
           return;
@@ -5856,6 +6268,14 @@
             if (fbRolesRef) {
               fbRolesRef.off();
               fbRolesRef = null;
+            }
+            if (fbProjectRolesRef) {
+              fbProjectRolesRef.off();
+              fbProjectRolesRef = null;
+            }
+            if (fbProjectsRef) {
+              fbProjectsRef.off();
+              fbProjectsRef = null;
             }
             fbCurrentUserRole = 'viewer';
             applyReadOnlyPermissionsUI();
