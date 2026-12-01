@@ -930,13 +930,8 @@
           <span>Inloggen &amp; Live Planning Openen</span>
         </button>
 
-        <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-          <button type="button" onclick="openCloudSettingsModal()" class="hover:text-slate-800 dark:hover:text-slate-200 font-semibold">
-            <i class="fa-solid fa-gear mr-1"></i>Firebase config wijzigen
-          </button>
-          <button type="button" onclick="continueOfflineLocalMode()" class="hover:text-amber-600 dark:hover:text-amber-400 font-semibold">
-            Alleen lokaal (offline) werken →
-          </button>
+        <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-center text-[11px] text-slate-400 dark:text-slate-500">
+          <span><i class="fa-solid fa-lock mr-1.5"></i>Alleen toegankelijk voor geautoriseerde PreZero / STO-accounts</span>
         </div>
       </form>
     </div>
@@ -951,8 +946,8 @@
             <i class="fa-solid fa-cloud text-sm"></i>
           </div>
           <div>
-            <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Live Multi-User Sync (Firebase) &amp; Login</h3>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">Koppel je Firebase Realtime Database zodat het hele team tegelijk in dezelfde planning werkt</p>
+            <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Account &amp; Live Synchronisatie</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Beheer je actieve sessie en toegangsrechten voor de STO Control planning</p>
           </div>
         </div>
         <button onclick="closeCloudSettingsModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-800 transition-colors">
@@ -1010,14 +1005,15 @@
           <div id="roleUsersListContainer" class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 text-xs max-h-48 overflow-y-auto"></div>
         </div>
 
-        <!-- Stap 1: firebaseConfig plakken -->
-        <div>
-          <div class="flex items-center justify-between mb-1">
-            <label for="firebaseConfigTextarea" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
-              Plak hier jouw <code class="font-mono text-indigo-600 dark:text-indigo-400">firebaseConfig</code> blokje (uit Firebase Project Settings)
-            </label>
-          </div>
-          <textarea id="firebaseConfigTextarea" rows="7" placeholder='const firebaseConfig = {
+        <!-- TECHNISCHE FIREBASE CONFIGURATIE (STRIKT ALLEEN ZICHTBAAR VOOR BEHEERDER luuk.wattel@prezero.com) -->
+        <div id="adminFirebaseConfigSection" class="hidden space-y-4 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="firebaseConfigTextarea" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                Plak hier jouw <code class="font-mono text-indigo-600 dark:text-indigo-400">firebaseConfig</code> blokje (uit Firebase Project Settings)
+              </label>
+            </div>
+            <textarea id="firebaseConfigTextarea" rows="7" placeholder='const firebaseConfig = {
   apiKey: "AIzaSy...",
   authDomain: "jouw-project.firebaseapp.com",
   databaseURL: "https://jouw-project-default-rtdb.europe-west1.firebasedatabase.app",
@@ -1026,39 +1022,47 @@
   messagingSenderId: "123456789",
   appId: "1:123456789:web:abcdef"
 };' class="w-full p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs focus:border-indigo-500 outline-none"></textarea>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-            Je kunt het volledige JavaScript-fragment (<code class="font-mono">const firebaseConfig = { ... };</code>) of alleen het JSON-object plakken. Let op dat <code class="font-mono">databaseURL</code> erin staat.
-          </p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+              Je kunt het volledige JavaScript-fragment (<code class="font-mono">const firebaseConfig = { ... };</code>) of alleen het JSON-object plakken. Let op dat <code class="font-mono">databaseURL</code> erin staat.
+            </p>
+          </div>
+
+          <!-- Room / Project pad -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="firebaseRoomPathInput" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Planningsruimte (Database pad)</label>
+              <input type="text" id="firebaseRoomPathInput" value="sto_turnaround_2026" placeholder="sto_turnaround_2026" class="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs font-semibold outline-none">
+              <p class="text-[10px] text-slate-400 mt-1">Collega's op dezelfde ruimte zien direct elkaars wijzigingen.</p>
+            </div>
+            <div class="p-3 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 text-[11px] text-amber-900 dark:text-amber-200">
+              <div class="font-bold mb-0.5"><i class="fa-solid fa-share-nodes mr-1"></i>Tip voor collega's</div>
+              Gebruik de knop <strong>Kopieer team-link</strong> hieronder of deel gewoon je GitHub-link: jouw collega's zien direct het inlogscherm.
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="disconnectFirebaseConfig()" class="px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40 transition-colors">
+                Koppeling wissen
+              </button>
+              <button type="button" onclick="copyShareableTeamLink()" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors">
+                <i class="fa-solid fa-link mr-1"></i>Kopieer team-link
+              </button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="closeCloudSettingsModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Sluiten</button>
+              <button type="button" onclick="saveFirebaseConfigFromModal()" class="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-md">
+                Opslaan &amp; Verbinden
+              </button>
+            </div>
+          </div>
         </div>
 
-        <!-- Room / Project pad -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label for="firebaseRoomPathInput" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Planningsruimte (Database pad)</label>
-            <input type="text" id="firebaseRoomPathInput" value="sto_turnaround_2026" placeholder="sto_turnaround_2026" class="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs font-semibold outline-none">
-            <p class="text-[10px] text-slate-400 mt-1">Collega's op dezelfde ruimte zien direct elkaars wijzigingen.</p>
-          </div>
-          <div class="p-3 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 text-[11px] text-amber-900 dark:text-amber-200">
-            <div class="font-bold mb-0.5"><i class="fa-solid fa-share-nodes mr-1"></i>Tip voor collega's</div>
-            Gebruik de knop <strong>Kopieer team-link</strong> hieronder: jouw collega's openen die link en zien direct het inlogscherm zonder zelf de config te hoeven plakken.
-          </div>
-        </div>
-
-        <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="disconnectFirebaseConfig()" class="px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40 transition-colors">
-              Koppeling wissen
-            </button>
-            <button type="button" onclick="copyShareableTeamLink()" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors">
-              <i class="fa-solid fa-link mr-1"></i>Kopieer team-link
-            </button>
-          </div>
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="closeCloudSettingsModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Sluiten</button>
-            <button type="button" onclick="saveFirebaseConfigFromModal()" class="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-md">
-              Opslaan &amp; Verbinden
-            </button>
-          </div>
+        <!-- Eenvoudige sluitknop voor niet-beheerders (kijkers / bewerkers) -->
+        <div id="nonAdminCloudFooter" class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end">
+          <button type="button" onclick="closeCloudSettingsModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200">
+            Sluiten
+          </button>
         </div>
       </div>
     </div>
@@ -4883,15 +4887,34 @@
 
     function renderRoleManagerList() {
       const section = document.getElementById('roleManagerSection');
+      const cfgSection = document.getElementById('adminFirebaseConfigSection');
+      const nonAdminFooter = document.getElementById('nonAdminCloudFooter');
       const container = document.getElementById('roleUsersListContainer');
       const syncBtn = document.getElementById('manualSyncNowBtn');
+      const isAdmin = canCurrentUserManageRoles();
+
       if (syncBtn) {
         if (canCurrentUserEdit()) syncBtn.classList.remove('hidden');
         else syncBtn.classList.add('hidden');
       }
+
+      if (cfgSection) {
+        if (isAdmin) {
+          cfgSection.classList.remove('hidden');
+        } else {
+          cfgSection.classList.add('hidden');
+          const ta = document.getElementById('firebaseConfigTextarea');
+          if (ta) ta.value = '';
+        }
+      }
+      if (nonAdminFooter) {
+        if (isAdmin) nonAdminFooter.classList.add('hidden');
+        else nonAdminFooter.classList.remove('hidden');
+      }
+
       if (!section || !container) return;
 
-      if (!canCurrentUserManageRoles()) {
+      if (!isAdmin) {
         section.classList.add('hidden');
         return;
       }
@@ -5033,14 +5056,16 @@
 
     function openCloudSettingsModal() {
       document.getElementById('actionMenu')?.classList.add('hidden');
+      const isAdmin = canCurrentUserManageRoles();
       const ta = document.getElementById('firebaseConfigTextarea');
       const roomInp = document.getElementById('firebaseRoomPathInput');
-      if (ta && fbActiveConfig) {
-        ta.value = JSON.stringify(fbActiveConfig, null, 2);
+      if (ta) {
+        ta.value = (isAdmin && fbActiveConfig) ? JSON.stringify(fbActiveConfig, null, 2) : '';
       }
       if (roomInp) {
         roomInp.value = fbRoomPath || 'sto_turnaround_2026';
       }
+      renderRoleManagerList();
       document.getElementById('cloudSettingsModal').classList.remove('hidden');
     }
 
@@ -5049,6 +5074,7 @@
     }
 
     function saveFirebaseConfigFromModal() {
+      if (!canCurrentUserManageRoles()) return;
       const raw = document.getElementById('firebaseConfigTextarea').value;
       const cfg = parseFirebaseConfigInput(raw);
       if (!cfg || !cfg.apiKey) {
@@ -5072,6 +5098,7 @@
     }
 
     function disconnectFirebaseConfig() {
+      if (!canCurrentUserManageRoles()) return;
       if (fbDbRef) {
         fbDbRef.off();
         fbDbRef = null;
@@ -5087,6 +5114,7 @@
     }
 
     function copyShareableTeamLink() {
+      if (!canCurrentUserManageRoles()) return;
       const raw = document.getElementById('firebaseConfigTextarea').value;
       const cfg = parseFirebaseConfigInput(raw) || fbActiveConfig;
       if (!cfg || !cfg.apiKey || !cfg.databaseURL) {
