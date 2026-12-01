@@ -1515,9 +1515,9 @@
     }
 
     function hourToDateParts(absHour) {
-      const safeHour = Math.max(0, Math.round(Number(absHour) || 0));
+      const safeHour = Math.round(Number(absHour) || 0);
       const dayIndex = Math.floor(safeHour / 24);
-      const hourOfDay = safeHour % 24;
+      const hourOfDay = ((safeHour % 24) + 24) % 24;
       const dateMs = timelineOriginMs + dayIndex * MS_PER_DAY;
       return {
         dateISO: formatUtcDateISO(dateMs),
@@ -1534,9 +1534,8 @@
         return Math.min(23, Math.max(0, Number(hourOfDay) || 0));
       }
       const diffDays = Math.round((targetDayMs - timelineOriginMs) / MS_PER_DAY);
-      const clampedDays = Math.max(0, diffDays);
       const h = Math.min(23, Math.max(0, Math.round(Number(hourOfDay) || 0)));
-      return clampedDays * 24 + h;
+      return diffDays * 24 + h;
     }
 
     function formatShutdownTime(absHour) {
@@ -2388,14 +2387,24 @@
         }
       });
 
+      let minVisualHour = Infinity;
       let maxHorizonHour = projectEnd;
       taskMap.forEach(node => {
+        const earliestVisual = Math.min(node.startHour, node.es, node.originalStartHour);
+        if (earliestVisual < minVisualHour) minVisualHour = earliestVisual;
         const latestVisual = Math.max(node.plannedEndHour, node.ef);
         if (latestVisual > maxHorizonHour) maxHorizonHour = latestVisual;
       });
-      const totalDays = maxHorizonHour > (MIN_DAYS * 24 - 12)
-        ? Math.ceil((maxHorizonHour + 24) / 24)
-        : MIN_DAYS;
+      if (!Number.isFinite(minVisualHour)) minVisualHour = 0;
+
+      // De agenda van de planning begint ALTIJD 1 dag vóór de eerste werkzaamheden
+      const firstWorkDayIdx = Math.floor(minVisualHour / 24);
+      const viewStartDayIdx = firstWorkDayIdx - 1;
+      const viewStartHour = viewStartDayIdx * 24;
+
+      const rawEndDayIdx = Math.ceil((Math.max(maxHorizonHour, minVisualHour + 24) + 24) / 24);
+      const viewEndDayIdx = Math.max(viewStartDayIdx + MIN_DAYS, rawEndDayIdx);
+      const totalDays = viewEndDayIdx - viewStartDayIdx;
 
       // Bereken per taak hoeveel uren en kalenderdagen deze is doorgeschoven t.o.v. de oorspronkelijke datum
       taskMap.forEach(node => {
@@ -2421,6 +2430,8 @@
         projectStart,
         projectEnd,
         totalDurationHours,
+        viewStartDayIdx,
+        viewStartHour,
         totalDays,
         totalAxisHours: totalDays * 24,
         conflicts,
@@ -2817,9 +2828,12 @@
         .sort((a, b) => (a.es - b.es) || (a.startHour - b.startHour));
     }
 
-    function buildDependencySvgContent(filteredTasks, overrideHoursMap = null) {
+    function buildDependencySvgContent(filteredTasks, overrideHoursMap = null, axisStartHour = null) {
       const showLinksEl = document.getElementById('showLinksCheckbox');
       if (showLinksEl && !showLinksEl.checked) return '';
+      const baseHour = Number.isFinite(axisStartHour)
+        ? axisStartHour
+        : (lastCpmResult && Number.isFinite(lastCpmResult.viewStartHour) ? lastCpmResult.viewStartHour : 0);
 
       const rowIndexMap = new Map();
       filteredTasks.forEach((t, idx) => rowIndexMap.set(t.id, idx));
@@ -2842,10 +2856,10 @@
             : task.startHour;
 
           const predWidth = Math.max(pred.duration * HOUR_WIDTH_PX, 36);
-          const startX = predStart * HOUR_WIDTH_PX + predWidth;
+          const startX = (predStart - baseHour) * HOUR_WIDTH_PX + predWidth;
           const startY = sourceIdx * ROW_HEIGHT_PX + (ROW_HEIGHT_PX / 2);
 
-          const endX = taskStart * HOUR_WIDTH_PX;
+          const endX = (taskStart - baseHour) * HOUR_WIDTH_PX;
           const endY = targetIdx * ROW_HEIGHT_PX + (ROW_HEIGHT_PX / 2);
 
           const isConflict = taskStart < (predStart + pred.duration);
@@ -3181,6 +3195,8 @@
       updateGanttBulkBar();
 
       const totalDays = cpm.totalDays;
+      const viewStartDayIdx = Number.isFinite(cpm.viewStartDayIdx) ? cpm.viewStartDayIdx : 0;
+      const viewStartHour = Number.isFinite(cpm.viewStartHour) ? cpm.viewStartHour : 0;
       const timelineWidth = cpm.totalAxisHours * HOUR_WIDTH_PX;
       const leftColWidth = 384;
 
@@ -3190,20 +3206,25 @@
       const activeDateFilterISO = (document.getElementById('dateFilterInput')?.value || '').trim();
 
       for (let d = 0; d < totalDays; d++) {
+        const absDayIdx = viewStartDayIdx + d;
         const dayWidth = 24 * HOUR_WIDTH_PX;
-        const dParts = hourToDateParts(d * 24);
+        const dParts = hourToDateParts(absDayIdx * 24);
         const isFilteredDay = activeDateFilterISO && dParts.dateISO === activeDateFilterISO;
+        const isPrepDay = d === 0;
         const dayHeaderBg = isFilteredDay
           ? 'bg-[#95D600] text-[#00323C] ring-2 ring-inset ring-[#00424F]'
-          : 'text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-800/90';
+          : (isPrepDay
+              ? 'text-slate-700 dark:text-slate-200 bg-slate-200/80 dark:bg-slate-800/60'
+              : 'text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-800/90');
         const daySubTextCls = isFilteredDay
           ? 'text-[10px] font-mono font-bold text-[#00323C]'
           : 'text-[10px] font-mono font-normal text-slate-500 dark:text-slate-400';
+        const dayRelLabel = isPrepDay ? 'Dag -1 (Voorbereiding)' : `Dag +${d - 1}`;
 
         daysHeaderHTML += `
           <div style="width: ${dayWidth}px" class="shrink-0 border-r border-slate-300 dark:border-slate-700 px-3 py-1.5 font-extrabold text-xs ${dayHeaderBg} flex items-center justify-between">
             <span>${isFilteredDay ? '📍 ' : ''}${escapeHTML(dParts.dateNL)}</span>
-            <span class="${daySubTextCls}">Dag +${d} • ${dParts.dateISO}</span>
+            <span class="${daySubTextCls}">${dayRelLabel} • ${dParts.dateISO}</span>
           </div>
         `;
         const block6 = 6 * HOUR_WIDTH_PX;
@@ -3228,7 +3249,7 @@
         `;
       } else {
         const totalRowsHeight = filtered.length * ROW_HEIGHT_PX;
-        const svgContent = buildDependencySvgContent(filtered);
+        const svgContent = buildDependencySvgContent(filtered, null, viewStartHour);
 
         const rowsHTML = filtered.map((task, rowIdx) => {
           const isSelected = selectedTaskIds.has(task.id);
@@ -3238,10 +3259,10 @@
           const ptwStyle = PTW_STYLES[task.ptwStatus] || PTW_STYLES['Niet gestart'];
           const startFmt = formatShutdownTime(task.startHour);
 
-          const barLeft = task.startHour * HOUR_WIDTH_PX;
+          const barLeft = (task.startHour - viewStartHour) * HOUR_WIDTH_PX;
           const barWidth = Math.max(task.duration * HOUR_WIDTH_PX, 36);
 
-          const effLeft = task.es * HOUR_WIDTH_PX;
+          const effLeft = (task.es - viewStartHour) * HOUR_WIDTH_PX;
           const effWidth = Math.max(task.duration * HOUR_WIDTH_PX, 36);
 
           const barBgClass = isCritHighlight
@@ -3261,7 +3282,7 @@
 
           const rowTrackHighlight = isSelected ? 'bg-rose-500/[0.06] dark:bg-rose-500/[0.09]' : '';
 
-          const origLeft = task.originalStartHour * HOUR_WIDTH_PX;
+          const origLeft = (task.originalStartHour - viewStartHour) * HOUR_WIDTH_PX;
           const origWidth = Math.max(task.duration * HOUR_WIDTH_PX, 36);
           const originalBaselineGhostHTML = (task.shiftedToOtherDay || Math.abs(task.shiftHours) >= 1) ? `
             <div style="left: ${origLeft}px; width: ${origWidth}px;"
@@ -3344,7 +3365,8 @@
               <div style="width: ${timelineWidth}px" class="relative shrink-0 h-full flex items-center ${rowTrackHighlight}">
                 <div class="absolute inset-0 flex pointer-events-none">
                   ${Array.from({ length: totalDays }).map((_, dIdx) => {
-                    const isFocusDay = activeDateFilterISO && hourToDateParts(dIdx * 24).dateISO === activeDateFilterISO;
+                    const absDayIdx = viewStartDayIdx + dIdx;
+                    const isFocusDay = activeDateFilterISO && hourToDateParts(absDayIdx * 24).dateISO === activeDateFilterISO;
                     const focusOverlay = isFocusDay ? 'bg-[#95D600]/15 dark:bg-[#95D600]/15' : '';
                     return `
                       <div style="width: ${6 * HOUR_WIDTH_PX}px" class="h-full border-r border-slate-100 dark:border-slate-800/60 ${isFocusDay ? focusOverlay : 'bg-slate-900/[0.02] dark:bg-indigo-950/15'}"></div>
@@ -3425,15 +3447,15 @@
       if (activeDateFilterISO) {
         const targetMs = parseDateToUtcMs(activeDateFilterISO);
         if (Number.isFinite(targetMs)) {
-          const dayDiff = Math.max(0, Math.round((targetMs - timelineOriginMs) / MS_PER_DAY));
-          const targetPx = Math.max(0, (dayDiff * 24 * HOUR_WIDTH_PX) - 24);
+          const dayDiff = Math.round((targetMs - timelineOriginMs) / MS_PER_DAY);
+          const targetPx = Math.max(0, ((dayDiff * 24 - viewStartHour) * HOUR_WIDTH_PX) - 24);
           requestAnimationFrame(() => {
             container.scrollTo({ left: targetPx, behavior: 'smooth' });
           });
         }
       } else if (isAnyFilterActive() && filtered.length > 0) {
         const earliestHour = Math.min(...filtered.map(t => Math.min(t.startHour, t.es)));
-        const targetPx = Math.max(0, (earliestHour * HOUR_WIDTH_PX) - 48);
+        const targetPx = Math.max(0, ((earliestHour - viewStartHour) * HOUR_WIDTH_PX) - 48);
         requestAnimationFrame(() => {
           container.scrollTo({ left: targetPx, behavior: 'smooth' });
         });
@@ -3566,13 +3588,14 @@
 
     function updateDragPreviewPosition(newStart) {
       if (!dragState) return;
-      dragState.barEl.style.left = `${newStart * HOUR_WIDTH_PX}px`;
+      const baseHour = (lastCpmResult && Number.isFinite(lastCpmResult.viewStartHour)) ? lastCpmResult.viewStartHour : 0;
+      dragState.barEl.style.left = `${(newStart - baseHour) * HOUR_WIDTH_PX}px`;
       dragState.pendingStartHour = newStart;
 
       const svgEl = document.getElementById('ganttLinksSvg');
       if (svgEl && lastFilteredGanttTasks.length > 0) {
         const overrides = new Map([[dragState.taskId, newStart]]);
-        svgEl.innerHTML = buildDependencySvgContent(lastFilteredGanttTasks, overrides);
+        svgEl.innerHTML = buildDependencySvgContent(lastFilteredGanttTasks, overrides, baseHour);
       }
     }
 
@@ -3601,7 +3624,8 @@
       if (Math.abs(deltaX) > 4) dragState.hasMoved = true;
 
       const deltaHours = Math.round(deltaX / HOUR_WIDTH_PX);
-      const newStart = Math.max(0, dragState.initialStartHour + deltaHours);
+      const minAllowedHour = (lastCpmResult && Number.isFinite(lastCpmResult.viewStartHour)) ? lastCpmResult.viewStartHour : 0;
+      const newStart = Math.max(minAllowedHour, dragState.initialStartHour + deltaHours);
       updateDragPreviewPosition(newStart);
     }
 
@@ -3662,7 +3686,8 @@
       if (Math.abs(deltaX) > 5) dragState.hasMoved = true;
 
       const deltaHours = Math.round(deltaX / HOUR_WIDTH_PX);
-      const newStart = Math.max(0, dragState.initialStartHour + deltaHours);
+      const minAllowedHour = (lastCpmResult && Number.isFinite(lastCpmResult.viewStartHour)) ? lastCpmResult.viewStartHour : 0;
+      const newStart = Math.max(minAllowedHour, dragState.initialStartHour + deltaHours);
       updateDragPreviewPosition(newStart);
     }
 
@@ -4507,10 +4532,10 @@
     }
 
     function formatMsProjectDateTime(absHour) {
-      const safeHour = Math.max(0, Number(absHour) || 0);
+      const safeHour = Number(absHour) || 0;
       const totalMinutes = Math.round(safeHour * 60);
       const dayIndex = Math.floor(totalMinutes / 1440);
-      const remMinutes = totalMinutes % 1440;
+      const remMinutes = ((totalMinutes % 1440) + 1440) % 1440;
       const hh = String(Math.floor(remMinutes / 60)).padStart(2, '0');
       const mm = String(remMinutes % 60).padStart(2, '0');
 
@@ -4760,8 +4785,8 @@
       const filterSummary = getActiveFilterSummaryString();
       const { rows, minStart, maxEnd } = buildHierarchicalPdfRows(filtered, cpm);
 
-      // Bepaal zichtbare dag-as voor de PDF (ingesneden rond de gefilterde taken zodat de tijdlijn altijd scherp inzoomt)
-      const startDayIdx = Math.max(0, Math.floor(minStart / 24));
+      // Bepaal zichtbare dag-as voor de PDF: begint altijd 1 dag vóór de eerste werkzaamheden
+      const startDayIdx = Math.floor(minStart / 24) - 1;
       const endDayIdx = Math.max(startDayIdx + 1, Math.ceil(maxEnd / 24) + 1);
       const spanDays = Math.max(2, endDayIdx - startDayIdx);
       const axisStartHour = startDayIdx * 24;
