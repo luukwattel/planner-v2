@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>STO Control — Shutdown &amp; Turnaround Planner</title>
+  <title>LW Planner — Shutdown &amp; Turnaround Planner</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -145,23 +145,21 @@
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-[#95D600] selection:text-[#00424F]">
 
-  <!-- TOP CONTROL BAR -->
-  <header class="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-sm">
-    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3">
+  <!-- TOP CONTROL BAR (STRAKKE TWEE-ZONE LAYOUT) -->
+  <header class="sticky top-0 z-40 bg-[#00424F] border-b border-[#95D600]/35 shadow-md">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-2.5 space-y-2.5">
+      <!-- Bovenste rij: Links PreZero logo + "LW Planner" + actief project | Rechts Projectwisselaar + Account status -->
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3.5">
+        <div class="flex items-center gap-3 min-w-0">
           <!-- Exact PreZero Logo Links Boven -->
-          <div class="h-12 px-2.5 rounded-xl bg-[#00424F] flex items-center justify-center shrink-0" title="PreZero STO Control">
-            <svg width="86" height="36" viewBox="0 0 264 112" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="PreZero Logo" class="block">
-              <!-- Bovenste rij: 'pre' in exact PreZero geometrische stijl -->
+          <div class="h-11 px-2 rounded-xl bg-[#00333D] border border-[#95D600]/25 flex items-center justify-center shrink-0" title="PreZero LW Planner">
+            <svg width="82" height="34" viewBox="0 0 264 112" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="PreZero Logo" class="block">
               <!-- p -->
               <path d="M12 48 V22 C12 16.5 16.5 12 22 12 H44 C49.5 12 54 16.5 54 22 V31 C54 36.5 49.5 41 44 41 H19" stroke="#FFFFFF" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/>
               <!-- r -->
               <path d="M68 41 V22 C68 16.5 72.5 12 78 12 H94" stroke="#FFFFFF" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/>
               <!-- e -->
               <path d="M111 26.5 H144 C147.5 26.5 149 24.5 149 21.5 C149 16.2 144.5 12 138.5 12 H120 C114 12 109 16.8 109 23 V30 C109 36.2 114 41 120 41 H142" stroke="#FFFFFF" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/>
-
-              <!-- Onderste rij: 'zero' in exact PreZero geometrische stijl -->
               <!-- z -->
               <path d="M13 66 H49 L13 96 H50" stroke="#FFFFFF" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/>
               <!-- e -->
@@ -170,38 +168,44 @@
               <path d="M120 95.5 V76.5 C120 71 124.5 66.5 130 66.5 H146" stroke="#FFFFFF" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/>
               <!-- o -->
               <rect x="160" y="66.5" width="42" height="29" rx="10" stroke="#FFFFFF" stroke-width="7.2"/>
-
-              <!-- PreZero Lime blad-boog rechts (exacte vorm uit logo: rechtsboven haakse punt, linksboven & rechtsonder afgerond) -->
+              <!-- PreZero Lime blad-boog rechts -->
               <path d="M161 44 V32 C161 19.5 170.5 11.5 183 11.5 H251 V68 C251 84.5 239 96 222.5 96 H215" stroke="#A3D900" stroke-width="7.4" stroke-linecap="round" stroke-linejoin="miter"/>
             </svg>
           </div>
-          <div>
+
+          <div class="min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
-              <span id="headerRevisionBadge" class="text-[11px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#95D600]/20 text-[#95D600] border border-[#95D600]/40">26TS-002</span>
-              <h1 id="headerProjectTitle" class="text-base sm:text-lg font-extrabold tracking-tight text-white">STO Control — Turnaround 2026</h1>
-              <!-- PROJECT WISSELAAR DROPDOWN -->
-              <div id="projectSwitcherWrap" class="flex items-center gap-1.5 ml-1">
-                <select id="activeProjectSelect" onchange="switchActiveProject(this.value)" title="Wissel tussen geautoriseerde projecten" class="clean-select h-8 pl-2.5 pr-7 rounded-lg bg-[#002E37] hover:bg-[#065768] text-white border border-[#95D600]/50 text-xs font-bold outline-none cursor-pointer transition-colors max-w-[230px] truncate">
-                  <option value="sto_turnaround_2026">Turnaround 2026 (Standaard)</option>
-                </select>
-                <button type="button" id="headerNewProjectBtn" onclick="openCloudSettingsModal(true)" title="Nieuw project aanmaken of rechten per project beheren" class="hidden h-8 px-2.5 rounded-lg bg-[#95D600] hover:bg-[#82BC00] text-[#00323C] text-xs font-extrabold items-center gap-1 shadow-sm transition-colors">
-                  <i class="fa-solid fa-folder-plus"></i>
-                  <span class="hidden xl:inline">Projecten</span>
-                </button>
-              </div>
+              <h1 id="headerProjectTitle" class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">LW Planner — Turnaround 2026</h1>
+              <span id="headerRevisionBadge" class="text-[11px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#95D600]/20 text-[#95D600] border border-[#95D600]/40 shrink-0">26TS-002</span>
             </div>
-            <p class="text-xs text-slate-300 hidden sm:block">SAP Orders &amp; Taken Import • Kritiek Pad (Rode Draad), Werkkalenders &amp; PTW</p>
+            <p class="text-[11px] text-[#CBE0E4] hidden sm:block truncate">SAP Orders &amp; Taken Import • Kritiek Pad (Rode Draad), Werkkalenders &amp; PTW</p>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
-          <!-- LIVE CLOUD SYNC & ACCOUNT STATUS KNOP -->
-          <button id="cloudStatusBtn" onclick="openCloudSettingsModal()" title="Firebase Cloud Sync &amp; Team-toegang beheren" class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all border shadow-sm bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700">
+        <!-- Rechts op rij 1: Project-selectie + Projecten beheer + Live account status -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div id="projectSwitcherWrap" class="inline-flex items-center gap-1.5 bg-[#002E37] p-1 rounded-xl border border-[#95D600]/35">
+            <span class="pl-2 text-[11px] font-bold text-[#95D600] hidden md:inline"><i class="fa-solid fa-folder-open mr-1"></i>Project:</span>
+            <select id="activeProjectSelect" onchange="switchActiveProject(this.value)" title="Wissel tussen geautoriseerde projecten" class="clean-select h-8 pl-2 pr-7 rounded-lg bg-transparent hover:bg-[#065768]/60 text-white text-xs font-bold outline-none cursor-pointer transition-colors max-w-[210px] truncate">
+              <option value="sto_turnaround_2026">Turnaround 2026 (Standaard)</option>
+            </select>
+            <button type="button" id="headerNewProjectBtn" onclick="openCloudSettingsModal(true)" title="Nieuw project aanmaken of rechten per project beheren" class="hidden h-8 px-2.5 rounded-lg bg-[#95D600] hover:bg-[#82BC00] text-[#00323C] text-xs font-extrabold items-center gap-1.5 shadow-sm transition-colors">
+              <i class="fa-solid fa-folder-plus"></i>
+              <span>Projecten</span>
+            </button>
+          </div>
+
+          <button id="cloudStatusBtn" onclick="openCloudSettingsModal()" title="Firebase Cloud Sync &amp; Team-toegang beheren" class="flex items-center gap-2 h-10 px-3 rounded-xl text-xs font-bold transition-all border shadow-sm bg-[#002E37] hover:bg-[#065768] text-white border-[#95D600]/35">
             <span id="cloudStatusDot" class="h-2.5 w-2.5 rounded-full bg-slate-400"></span>
             <span id="cloudStatusLabel">Lokaal (Offline)</span>
           </button>
+        </div>
+      </div>
 
-          <button id="rodeDraadToggleBtn" onclick="toggleRodeDraadMode()" class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all border shadow-sm bg-red-600 text-white border-red-500 shadow-red-600/30">
+      <!-- Onderste rij in header: Actieknoppen strak op één lijn -->
+      <div class="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="rodeDraadToggleBtn" onclick="toggleRodeDraadMode()" class="flex items-center gap-2 h-9 px-3 rounded-xl text-xs font-bold transition-all border shadow-sm bg-red-600 text-white border-red-500 shadow-red-600/30">
             <span class="relative flex h-2.5 w-2.5">
               <span id="rdPing" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
               <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-white"></span>
@@ -209,23 +213,25 @@
             <span>Rode Draad: AAN</span>
           </button>
 
-          <button onclick="openSapImportModal()" class="flex items-center gap-2 bg-[#00424F] hover:bg-[#065768] text-white border border-[#95D600]/45 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-sm transition-all active:scale-95">
-            <i class="fa-solid fa-file-excel"></i>
+          <button onclick="openSapImportModal()" class="flex items-center gap-2 h-9 bg-[#002E37] hover:bg-[#065768] text-white border border-[#95D600]/45 px-3 rounded-xl text-xs font-bold shadow-sm transition-all active:scale-95">
+            <i class="fa-solid fa-file-excel text-[#95D600]"></i>
             <span>SAP Import</span>
           </button>
 
-          <button onclick="openCalendarsModal()" class="flex items-center gap-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all">
-            <i class="fa-solid fa-calendar-week text-amber-500"></i>
-            <span class="hidden md:inline">Kalenders</span>
+          <button onclick="openCalendarsModal()" class="flex items-center gap-2 h-9 bg-[#002E37] hover:bg-[#065768] text-white border border-white/15 px-3 rounded-xl text-xs font-semibold transition-all">
+            <i class="fa-solid fa-calendar-week text-amber-400"></i>
+            <span>Kalenders</span>
           </button>
+        </div>
 
-          <button onclick="openTaskModal()" class="flex items-center gap-2 bg-[#95D600] hover:bg-[#82BC00] text-[#00323C] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold shadow-sm transition-all active:scale-95">
+        <div class="flex items-center gap-2">
+          <button onclick="openTaskModal()" class="flex items-center gap-2 h-9 bg-[#95D600] hover:bg-[#82BC00] text-[#00323C] px-3.5 rounded-xl text-xs font-extrabold shadow-sm transition-all active:scale-95">
             <i class="fa-solid fa-plus"></i>
             <span>Nieuwe Taak</span>
           </button>
 
           <div class="relative">
-            <button onclick="toggleActionMenu()" id="actionMenuBtn" title="Opties & Export" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition-colors">
+            <button onclick="toggleActionMenu()" id="actionMenuBtn" title="Opties & Export" class="h-9 w-9 flex items-center justify-center rounded-xl bg-[#002E37] hover:bg-[#065768] text-white border border-white/15 transition-colors">
               <i class="fa-solid fa-sliders"></i>
             </button>
             <div id="actionMenu" class="hidden absolute right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-slate-800 shadow-2xl border border-slate-200 dark:border-slate-700 py-2 z-50">
@@ -441,24 +447,37 @@
         </div>
       </div>
 
-      <!-- Rij 2: Strak uitgelijnde Filtervelden in één uniforme grid -->
+      <!-- Rij 2: Strak uitgelijnde Filtervelden in één uniforme grid (incl. Datumfilter) -->
       <div class="px-4 py-3 bg-slate-50/70 dark:bg-slate-900/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-end">
-        <!-- Zoekveld (4 kolommen) -->
-        <div class="lg:col-span-4">
+        <!-- Zoekveld (3 kolommen) -->
+        <div class="lg:col-span-3">
           <label for="searchInput" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1 ml-0.5">
             Zoeken
           </label>
           <div class="relative">
             <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
-            <input type="text" id="searchInput" oninput="renderAll()" placeholder="Zoek op order, act., functieplaats of taaknaam..." class="w-full h-9 pl-8 pr-8 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/90 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-xs font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400 outline-none transition-all">
+            <input type="text" id="searchInput" oninput="renderAll()" placeholder="Order, act., functieplaats of taak..." class="w-full h-9 pl-8 pr-8 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/90 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-xs font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400 outline-none transition-all">
             <button type="button" id="clearSearchInlineBtn" onclick="document.getElementById('searchInput').value=''; renderAll();" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs">
               <i class="fa-solid fa-circle-xmark"></i>
             </button>
           </div>
         </div>
 
-        <!-- SAP Order Filter (3 kolommen) -->
-        <div class="lg:col-span-3">
+        <!-- Datum Filter (2 kolommen) -->
+        <div class="lg:col-span-2">
+          <label for="dateFilterInput" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1 ml-0.5">
+            Datum (Actief op dag)
+          </label>
+          <div class="relative flex items-center">
+            <input type="date" id="dateFilterInput" onchange="renderAll()" title="Filter op taken die op deze datum starten, lopen of eindigen" class="w-full h-9 px-2.5 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/90 focus:border-[#95D600] text-xs font-mono font-semibold text-slate-800 dark:text-slate-100 outline-none transition-all">
+            <button type="button" id="clearDateFilterInlineBtn" onclick="document.getElementById('dateFilterInput').value=''; renderAll();" title="Datumfilter wissen" class="hidden ml-1 p-1.5 rounded-lg text-slate-400 hover:text-rose-500 text-xs shrink-0">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- SAP Order Filter (2 kolommen) -->
+        <div class="lg:col-span-2">
           <label for="orderFilter" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1 ml-0.5">
             SAP Order
           </label>
@@ -1022,7 +1041,7 @@
             </svg>
           </div>
           <div>
-            <h2 class="text-base font-extrabold tracking-tight">STO Control — Team Login</h2>
+            <h2 class="text-base font-extrabold tracking-tight">LW Planner — Team Login</h2>
             <p class="text-[11px] text-white/85">Log in met je geautoriseerde e-mailadres &amp; wachtwoord</p>
           </div>
         </div>
@@ -1076,7 +1095,7 @@
           </div>
           <div>
             <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Account &amp; Live Synchronisatie</h3>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">Beheer je actieve sessie en toegangsrechten voor de STO Control planning</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Beheer je actieve sessie en toegangsrechten voor de LW Planner planning</p>
           </div>
         </div>
         <button onclick="closeCloudSettingsModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-800 transition-colors">
@@ -2461,13 +2480,27 @@
 
     function getFilteredTasks(cpm) {
       const q = document.getElementById('searchInput').value.toLowerCase().trim();
+      const dateVal = document.getElementById('dateFilterInput')?.value || '';
       const orderFilter = document.getElementById('orderFilter').value;
       const contractor = document.getElementById('contractorFilter').value;
       const ptw = document.getElementById('ptwFilter').value;
       const onlyCrit = document.getElementById('onlyCriticalCheckbox').checked;
 
+      let filterDayStartHour = null;
+      let filterDayEndHour = null;
+      if (dateVal) {
+        const targetMs = parseDateToUtcMs(dateVal);
+        if (Number.isFinite(targetMs)) {
+          const dayDiff = Math.round((targetMs - timelineOriginMs) / MS_PER_DAY);
+          filterDayStartHour = dayDiff * 24;
+          filterDayEndHour = filterDayStartHour + 24;
+        }
+      }
+
       return Array.from(cpm.enrichedMap.values())
         .filter(t => {
+          const sFmt = formatShutdownTime(t.startHour);
+          const eFmt = formatShutdownTime(t.ef);
           const matchQ = !q ||
             t.woNumber.toLowerCase().includes(q) ||
             String(t.actNumber || '').toLowerCase().includes(q) ||
@@ -2475,12 +2508,17 @@
             t.ptwNumber.toLowerCase().includes(q) ||
             t.name.toLowerCase().includes(q) ||
             t.tag.toLowerCase().includes(q) ||
-            t.contractor.toLowerCase().includes(q);
+            t.contractor.toLowerCase().includes(q) ||
+            sFmt.dateISO.includes(q) ||
+            sFmt.dateNL.toLowerCase().includes(q) ||
+            eFmt.dateISO.includes(q);
+          const matchDate = filterDayStartHour === null ||
+            (t.startHour < filterDayEndHour && Math.max(t.ef, t.startHour + 1) > filterDayStartHour);
           const matchO = orderFilter === 'ALL' || t.woNumber === orderFilter;
           const matchC = contractor === 'ALL' || t.contractor === contractor;
           const matchP = ptw === 'ALL' || t.ptwStatus === ptw;
           const matchCrit = !onlyCrit || t.isCritical;
-          return matchQ && matchO && matchC && matchP && matchCrit;
+          return matchQ && matchDate && matchO && matchC && matchP && matchCrit;
         })
         .sort((a, b) => (a.es - b.es) || (a.startHour - b.startHour));
     }
@@ -3893,15 +3931,18 @@
 
     function isAnyFilterActive() {
       const q = document.getElementById('searchInput')?.value.trim() || '';
+      const dt = document.getElementById('dateFilterInput')?.value || '';
       const ord = document.getElementById('orderFilter')?.value || 'ALL';
       const con = document.getElementById('contractorFilter')?.value || 'ALL';
       const ptw = document.getElementById('ptwFilter')?.value || 'ALL';
       const crit = Boolean(document.getElementById('onlyCriticalCheckbox')?.checked);
-      return Boolean(q) || ord !== 'ALL' || con !== 'ALL' || ptw !== 'ALL' || crit;
+      return Boolean(q) || Boolean(dt) || ord !== 'ALL' || con !== 'ALL' || ptw !== 'ALL' || crit;
     }
 
     function clearAllFilters() {
       document.getElementById('searchInput').value = '';
+      const dtInp = document.getElementById('dateFilterInput');
+      if (dtInp) dtInp.value = '';
       document.getElementById('orderFilter').value = 'ALL';
       document.getElementById('contractorFilter').value = 'ALL';
       document.getElementById('ptwFilter').value = 'ALL';
@@ -3916,13 +3957,19 @@
       const clearBtn = document.getElementById('clearFiltersBtn');
       const exportLabel = document.getElementById('exportBtnLabel');
       const searchVal = document.getElementById('searchInput')?.value || '';
+      const dateVal = document.getElementById('dateFilterInput')?.value || '';
       const inlineClearSearch = document.getElementById('clearSearchInlineBtn');
+      const inlineClearDate = document.getElementById('clearDateFilterInlineBtn');
       const summaryBadge = document.getElementById('filterActiveSummaryBadge');
       const summaryText = document.getElementById('filterActiveSummaryText');
 
       if (inlineClearSearch) {
         if (searchVal.length > 0) inlineClearSearch.classList.remove('hidden');
         else inlineClearSearch.classList.add('hidden');
+      }
+      if (inlineClearDate) {
+        if (dateVal.length > 0) inlineClearDate.classList.remove('hidden');
+        else inlineClearDate.classList.add('hidden');
       }
 
       if (clearBtn) {
@@ -4062,12 +4109,14 @@
       if (!isAnyFilterActive()) return 'Geen (volledige planning)';
       const parts = [];
       const q = document.getElementById('searchInput')?.value.trim();
+      const dt = document.getElementById('dateFilterInput')?.value;
       const ord = document.getElementById('orderFilter')?.value;
       const con = document.getElementById('contractorFilter')?.value;
       const ptw = document.getElementById('ptwFilter')?.value;
       const crit = document.getElementById('onlyCriticalCheckbox')?.checked;
 
       if (q) parts.push(`Zoek="${q}"`);
+      if (dt) parts.push(`Datum=${dt}`);
       if (ord && ord !== 'ALL') parts.push(`Order=${ord}`);
       if (con && con !== 'ALL') parts.push(`Contractor=${con}`);
       if (ptw && ptw !== 'ALL') parts.push(`WVG=${ptw}`);
@@ -4734,7 +4783,7 @@
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(isA3 ? 6.8 : 7.8);
         doc.setTextColor(255, 255, 255);
-        const projHeaderTitle = document.getElementById('headerProjectTitle')?.textContent || 'STO Control Planning';
+        const projHeaderTitle = document.getElementById('headerProjectTitle')?.textContent || 'LW Planner Planning';
         doc.text(fitTextToWidth(doc, `PreZero | ${projHeaderTitle}`, metaBlockW - 12), tableLeft + 6, footerTop + 11);
 
         doc.setFont('helvetica', 'bold');
@@ -4985,7 +5034,7 @@
 
       // Tabblad 3: Export- & Filterverantwoording (unieke stempel met naam + datum + tijd)
       const filterInfoRows = [
-        { 'Parameter': 'Organisatie', 'Waarde': 'PreZero — STO Control' },
+        { 'Parameter': 'Organisatie', 'Waarde': 'PreZero — LW Planner' },
         { 'Parameter': 'Project', 'Waarde': getAllProjectsCatalog()[fbRoomPath]?.name || fbRoomPath },
         { 'Parameter': 'Gedownload door', 'Waarde': downloaderName },
         { 'Parameter': 'Download Datum & Tijd', 'Waarde': dlStamp.displayNL },
@@ -4996,6 +5045,7 @@
         { 'Parameter': 'Totale Actieve Duur (som werkuren)', 'Waarde': `${totalActiveDurHours} uur` },
         { 'Parameter': 'Totale Doorlooptijd (begin t/m eind incl. wachttijd)', 'Waarde': `${totalElapsedLeadHours} uur (${(totalElapsedLeadHours / 24).toFixed(1)} dagen)` },
         { 'Parameter': 'Zoekveld', 'Waarde': document.getElementById('searchInput').value.trim() || '(geen)' },
+        { 'Parameter': 'Datumfilter', 'Waarde': document.getElementById('dateFilterInput')?.value || '(geen)' },
         { 'Parameter': 'SAP Order filter', 'Waarde': document.getElementById('orderFilter').value },
         { 'Parameter': 'Contractor filter', 'Waarde': document.getElementById('contractorFilter').value },
         { 'Parameter': 'PTW-status filter', 'Waarde': document.getElementById('ptwFilter').value },
@@ -5393,8 +5443,8 @@
       const activeProjObj = catalog[fbRoomPath] || accessible[0];
       if (headerTitle) {
         headerTitle.textContent = activeProjObj
-          ? `STO Control — ${activeProjObj.name}`
-          : 'STO Control — Geen project geselecteerd';
+          ? `LW Planner — ${activeProjObj.name}`
+          : 'LW Planner — Geen project geselecteerd';
       }
     }
 
