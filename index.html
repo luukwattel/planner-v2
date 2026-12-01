@@ -973,13 +973,41 @@
             </div>
           </div>
           <div class="flex items-center gap-2">
-            <button type="button" onclick="pushLocalStateToFirebase(true)" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 font-bold hover:bg-emerald-100/60 transition-colors" title="Forceer handmatige upload van lokale planning naar Firebase">
+            <button type="button" id="manualSyncNowBtn" onclick="pushLocalStateToFirebase(true)" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 font-bold hover:bg-emerald-100/60 transition-colors" title="Forceer handmatige upload van lokale planning naar Firebase">
               <i class="fa-solid fa-cloud-arrow-up mr-1"></i>Sync nu
             </button>
             <button type="button" onclick="firebaseSignOutUser()" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold transition-colors">
               <i class="fa-solid fa-right-from-bracket mr-1"></i>Uitloggen
             </button>
           </div>
+        </div>
+
+        <!-- RECHTENBEHEER PER GEBRUIKER (ALLEEN ZICHTBAAR VOOR BEHEERDER luuk.wattel@prezero.com) -->
+        <div id="roleManagerSection" class="hidden p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/70 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h4 class="text-xs sm:text-sm font-extrabold text-indigo-950 dark:text-indigo-100 flex items-center gap-1.5">
+                <i class="fa-solid fa-user-shield text-indigo-600 dark:text-indigo-400"></i>
+                <span>Gebruikersrechten Beheren (Kijken vs. Bewerken)</span>
+              </h4>
+              <p class="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                Nieuwe accounts hebben standaard <strong>Alleen kijken</strong>. Geef hier collega's bewerkrechten (maak het account ook aan in Firebase Authentication → Users).
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="email" id="newRoleEmailInput" placeholder="collega@prezero.com" class="flex-1 min-w-[200px] h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium outline-none focus:border-indigo-500">
+            <select id="newRoleLevelSelect" class="clean-select h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold outline-none cursor-pointer">
+              <option value="viewer">👁️ Alleen kijken</option>
+              <option value="editor">✏️ Mag bewerken</option>
+            </select>
+            <button type="button" onclick="assignUserRoleFromModal()" class="h-9 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition-colors">
+              Recht opslaan
+            </button>
+          </div>
+
+          <div id="roleUsersListContainer" class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 text-xs max-h-48 overflow-y-auto"></div>
         </div>
 
         <!-- Stap 1: firebaseConfig plakken -->
@@ -1338,6 +1366,7 @@
     }
 
     function saveCalendarsFromModal() {
+      if (!canCurrentUserEdit()) return;
       const rows = document.querySelectorAll('.cal-editor-row');
       rows.forEach(row => {
         const name = row.getAttribute('data-cal-name');
@@ -1586,6 +1615,10 @@
     }
 
     function executeSapImport() {
+      if (!canCurrentUserEdit()) {
+        showToast('Alleen-lezen modus: importeren niet toegestaan', true);
+        return;
+      }
       if (!parsedSapCombinedRows || parsedSapCombinedRows.length === 0) {
         showToast('Kies of sleep eerst een geldig SAP-bestand (.xlsx / .csv)', true);
         return;
@@ -2306,6 +2339,10 @@
 
     function toggleTaskManualCritical(event, taskId) {
       if (event) event.stopPropagation();
+      if (!canCurrentUserEdit()) {
+        showToast('Alleen-lezen modus: Rode Draad kan alleen door een bewerker worden aangepast', true);
+        return;
+      }
       const task = tasks.find(t => t.id === taskId);
       if (!task) return;
 
@@ -2327,6 +2364,7 @@
     }
 
     function bulkSetCriticalSelection(makeCritical) {
+      if (!canCurrentUserEdit()) return;
       if (selectedTaskIds.size === 0) return;
       let count = 0;
       tasks.forEach(t => {
@@ -2343,6 +2381,7 @@
     }
 
     function resetManualCriticalToAuto() {
+      if (!canCurrentUserEdit()) return;
       tasks.forEach(t => {
         delete t.manualCritical;
       });
@@ -2511,6 +2550,7 @@
     }
 
     function executeBulkDelete() {
+      if (!canCurrentUserEdit()) return;
       if (selectedTaskIds.size === 0) {
         closeBulkDeleteModal();
         return;
@@ -2902,6 +2942,7 @@
     }
 
     function startBarDrag(e, taskId) {
+      if (!canCurrentUserEdit()) return;
       if (e.button !== 0) return;
       e.stopPropagation();
       const task = tasks.find(t => t.id === taskId);
@@ -2962,6 +3003,7 @@
     }
 
     function startBarTouchDrag(e, taskId) {
+      if (!canCurrentUserEdit()) return;
       if (e.touches.length !== 1) return;
       const task = tasks.find(t => t.id === taskId);
       if (!task) return;
@@ -3065,7 +3107,7 @@
             <td class="py-3 px-3 whitespace-nowrap">
               <div class="flex flex-col gap-1">
                 <span class="font-mono font-bold text-[11px] text-slate-700 dark:text-slate-200">${escapeHTML(task.ptwNumber)}</span>
-                <select onchange="quickUpdatePtw('${task.id}', this.value)" class="text-[11px] font-semibold px-2 py-1 rounded-lg border ${ptwStyle.cls} outline-none cursor-pointer">
+                <select ${!canCurrentUserEdit() ? 'disabled' : ''} onchange="quickUpdatePtw('${task.id}', this.value)" class="text-[11px] font-semibold px-2 py-1 rounded-lg border ${ptwStyle.cls} outline-none ${!canCurrentUserEdit() ? 'opacity-80 cursor-not-allowed' : 'cursor-pointer'}">
                   <option value="Vrijgegeven" ${task.ptwStatus === 'Vrijgegeven' ? 'selected' : ''}>🟢 Vrijgegeven</option>
                   <option value="In aanvraag" ${task.ptwStatus === 'In aanvraag' ? 'selected' : ''}>🟡 In aanvraag</option>
                   <option value="Wacht op LOTO/Veiligstellen" ${task.ptwStatus === 'Wacht op LOTO/Veiligstellen' ? 'selected' : ''}>🟠 Wacht op LOTO</option>
@@ -3110,8 +3152,9 @@
             <td class="py-3 px-3 whitespace-nowrap">
               <div class="flex items-center gap-2">
                 <input type="range" min="0" max="100" step="10" value="${task.progress}"
+                       ${!canCurrentUserEdit() ? 'disabled' : ''}
                        onchange="quickUpdateProgress('${task.id}', this.value)"
-                       class="w-20 accent-indigo-600 cursor-pointer">
+                       class="w-20 accent-indigo-600 ${!canCurrentUserEdit() ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}">
                 <span class="font-mono font-bold text-[11px] w-9 text-right">${task.progress}%</span>
               </div>
               <div class="text-[10px] font-semibold mt-0.5 ${task.status === 'Vertraagd' ? 'text-red-500' : task.status === 'Gereed' ? 'text-emerald-500' : 'text-slate-400'}">
@@ -3194,6 +3237,11 @@
     }
 
     function quickUpdatePtw(id, newStatus) {
+      if (!canCurrentUserEdit()) {
+        renderAll();
+        showToast('Alleen-lezen modus: PTW-status kan niet worden gewijzigd', true);
+        return;
+      }
       const task = tasks.find(t => t.id === id);
       if (!task) return;
       task.ptwStatus = newStatus;
@@ -3203,6 +3251,11 @@
     }
 
     function quickUpdateProgress(id, newVal) {
+      if (!canCurrentUserEdit()) {
+        renderAll();
+        showToast('Alleen-lezen modus: voortgang kan niet worden gewijzigd', true);
+        return;
+      }
       const task = tasks.find(t => t.id === id);
       if (!task) return;
       const pct = Number(newVal);
@@ -3215,6 +3268,7 @@
     }
 
     function autoScheduleFromDependencies() {
+      if (!canCurrentUserEdit()) return;
       document.getElementById('actionMenu').classList.add('hidden');
       sanitizeTasksGraph();
 
@@ -3245,6 +3299,7 @@
     }
 
     function resolveConflictsOnly() {
+      if (!canCurrentUserEdit()) return;
       document.getElementById('actionMenu').classList.add('hidden');
       sanitizeTasksGraph();
 
@@ -3281,6 +3336,10 @@
     }
 
     function openTaskModal(id = null) {
+      if (!canCurrentUserEdit()) {
+        showToast('Alleen-lezen modus: je hebt geen bewerkrechten', true);
+        return;
+      }
       const modal = document.getElementById('taskModal');
       const form = document.getElementById('taskForm');
       const delBtn = document.getElementById('deleteTaskBtn');
@@ -3366,6 +3425,10 @@
 
     function saveTask(e) {
       e.preventDefault();
+      if (!canCurrentUserEdit()) {
+        showToast('Geen bewerkrechten', true);
+        return;
+      }
       const id = document.getElementById('taskId').value;
       const candidatePredId = document.getElementById('predecessorId').value;
 
@@ -3430,6 +3493,7 @@
     }
 
     function deleteTask() {
+      if (!canCurrentUserEdit()) return;
       const id = document.getElementById('taskId').value;
       if (!id) return;
       tasks.forEach(t => {
@@ -4530,6 +4594,7 @@
     }
 
     function executeResetDemo() {
+      if (!canCurrentUserEdit()) return;
       selectedTaskIds.clear();
       lastSelectedRowIndex = null;
       contractorCalendars = getDefaultContractorCalendars();
@@ -4638,8 +4703,17 @@
     const FIREBASE_CFG_KEY = 'sto_control_firebase_cfg_v1';
     const FIREBASE_ROOM_KEY = 'sto_control_firebase_room_v1';
 
-    // Optioneel: plak hier direct je firebaseConfig object als je het vast in GitHub wilt zetten:
-    const HARDCODED_FIREBASE_CONFIG = null;
+    // Vaste Firebase-configuratie voor project planner-b9f34 (zodat iedereen direct het inlogscherm krijgt):
+    const HARDCODED_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDSV-fhVdIvY_F4iz3uRKp8NMufnDdirmo",
+      authDomain: "planner-b9f34.firebaseapp.com",
+      databaseURL: "https://planner-b9f34-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "planner-b9f34",
+      storageBucket: "planner-b9f34.firebasestorage.app",
+      messagingSenderId: "349528093882",
+      appId: "1:349528093882:web:ec39e7c8e781c3be11fe83"
+    };
+    const SUPER_ADMIN_EMAILS = ['luuk.wattel@prezero.com'];
 
     let fbApp = null;
     let fbAuth = null;
@@ -4651,6 +4725,95 @@
     let fbPushTimer = null;
     let fbLastPushedHash = '';
     let fbOfflineBypass = false;
+    let fbCurrentUserRole = 'viewer'; // 'admin' | 'editor' | 'viewer'
+    let fbRolesMap = {}; // { [emailKey]: { email, role, updatedBy, updatedAt } }
+    let fbRolesRef = null;
+
+    function emailToFirebaseKey(email) {
+      return String(email || '').trim().toLowerCase().replace(/\./g, ',');
+    }
+
+    function isSuperAdminEmail(email) {
+      const clean = String(email || '').trim().toLowerCase();
+      return SUPER_ADMIN_EMAILS.includes(clean);
+    }
+
+    function canCurrentUserEdit() {
+      // Als er niet via Firebase is ingelogd (puur offline demo) mag lokaal gewerkt worden;
+      // Zodra via Firebase is ingelogd: alleen 'admin' of 'editor' mag wijzigen!
+      if (!fbAuth || !fbUser) return true;
+      return fbCurrentUserRole === 'admin' || fbCurrentUserRole === 'editor';
+    }
+
+    function canCurrentUserManageRoles() {
+      if (!fbAuth || !fbUser) return false;
+      return fbCurrentUserRole === 'admin' || isSuperAdminEmail(fbUser.email);
+    }
+
+    function recomputeCurrentUserRole() {
+      if (!fbUser) {
+        fbCurrentUserRole = 'viewer';
+        return;
+      }
+      if (isSuperAdminEmail(fbUser.email)) {
+        fbCurrentUserRole = 'admin';
+        return;
+      }
+      const key = emailToFirebaseKey(fbUser.email);
+      const entry = fbRolesMap && fbRolesMap[key];
+      const assigned = entry && entry.role ? entry.role : 'viewer';
+      fbCurrentUserRole = (assigned === 'admin' || assigned === 'editor') ? assigned : 'viewer';
+    }
+
+    function applyReadOnlyPermissionsUI() {
+      const editable = canCurrentUserEdit();
+      document.body.classList.toggle('sto-readonly-mode', !editable);
+
+      // Verberg of vergrendel bewerk-knoppen in de hoofdinterface bij Alleen-lezen
+      const topWriteSelectors = [
+        'button[onclick="openSapImportModal()"]',
+        'button[onclick="openCalendarsModal()"]',
+        'button[onclick="openTaskModal()"]',
+        'button[onclick="autoScheduleFromDependencies()"]',
+        'button[onclick="resolveConflictsOnly()"]',
+        'button[onclick="requestResetDemo()"]'
+      ];
+      topWriteSelectors.forEach(sel => {
+        document.querySelectorAll(sel).forEach(el => {
+          if (editable) {
+            el.classList.remove('hidden');
+          } else {
+            el.classList.add('hidden');
+          }
+        });
+      });
+
+      // Banner voor Alleen-lezen modus tonen/verbergen
+      let roBanner = document.getElementById('readOnlyModeBanner');
+      if (!roBanner) {
+        const mainEl = document.querySelector('main');
+        if (mainEl) {
+          roBanner = document.createElement('section');
+          roBanner.id = 'readOnlyModeBanner';
+          roBanner.className = 'hidden bg-sky-50 dark:bg-sky-950/50 border border-sky-300 dark:border-sky-800/70 rounded-2xl px-4 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs';
+          roBanner.innerHTML = `
+            <div class="flex items-center gap-2.5 text-sky-900 dark:text-sky-200">
+              <i class="fa-solid fa-eye text-sky-600 dark:text-sky-400"></i>
+              <span><strong>Alleen-lezen modus:</strong> Je bekijkt deze planning met kijkrechten. Je kunt filters gebruiken en Excel/PDF exporteren, maar geen wijzigingen opslaan.</span>
+            </div>
+            <span class="font-mono text-[11px] text-sky-700 dark:text-sky-300">Beheerder: luuk.wattel@prezero.com</span>
+          `;
+          mainEl.insertBefore(roBanner, mainEl.firstChild);
+        }
+      }
+      if (roBanner) {
+        if (!editable && fbUser) roBanner.classList.remove('hidden');
+        else roBanner.classList.add('hidden');
+      }
+
+      // Werk ook de weergave van het rechtenbeheer-paneel in de modal bij
+      renderRoleManagerList();
+    }
 
     function parseFirebaseConfigInput(rawText) {
       if (!rawText) return null;
@@ -4718,6 +4881,114 @@
       return null;
     }
 
+    function renderRoleManagerList() {
+      const section = document.getElementById('roleManagerSection');
+      const container = document.getElementById('roleUsersListContainer');
+      const syncBtn = document.getElementById('manualSyncNowBtn');
+      if (syncBtn) {
+        if (canCurrentUserEdit()) syncBtn.classList.remove('hidden');
+        else syncBtn.classList.add('hidden');
+      }
+      if (!section || !container) return;
+
+      if (!canCurrentUserManageRoles()) {
+        section.classList.add('hidden');
+        return;
+      }
+
+      section.classList.remove('hidden');
+
+      const entries = [];
+      // Voeg hoofdbeheerder(s) altijd bovenaan toe
+      SUPER_ADMIN_EMAILS.forEach(adminMail => {
+        entries.push({ email: adminMail, role: 'admin', isFixedAdmin: true });
+      });
+
+      Object.keys(fbRolesMap || {}).sort().forEach(k => {
+        const item = fbRolesMap[k];
+        if (!item || !item.email) return;
+        const lower = item.email.toLowerCase();
+        if (SUPER_ADMIN_EMAILS.includes(lower)) return;
+        entries.push({
+          email: lower,
+          role: item.role === 'editor' ? 'editor' : 'viewer',
+          isFixedAdmin: false
+        });
+      });
+
+      container.innerHTML = entries.map(ent => {
+        if (ent.isFixedAdmin) {
+          return `
+            <div class="px-3 py-2 flex items-center justify-between gap-2">
+              <span class="font-mono font-bold text-slate-900 dark:text-white truncate">${escapeHTML(ent.email)}</span>
+              <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-extrabold shrink-0">Beheerder (Bewerken)</span>
+            </div>
+          `;
+        }
+        return `
+          <div class="px-3 py-2 flex items-center justify-between gap-2">
+            <span class="font-mono text-slate-800 dark:text-slate-200 truncate">${escapeHTML(ent.email)}</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <select onchange="updateUserRoleInFirebase('${escapeHTML(ent.email)}', this.value)" class="clean-select h-7 px-2 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold outline-none cursor-pointer">
+                <option value="viewer" ${ent.role === 'viewer' ? 'selected' : ''}>👁️ Alleen kijken</option>
+                <option value="editor" ${ent.role === 'editor' ? 'selected' : ''}>✏️ Mag bewerken</option>
+              </select>
+              <button type="button" onclick="removeUserRoleFromFirebase('${escapeHTML(ent.email)}')" title="Verwijder uit lijst" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors">
+                <i class="fa-solid fa-trash-can text-[11px]"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function assignUserRoleFromModal() {
+      if (!canCurrentUserManageRoles() || !fbDb) return;
+      const emailInp = document.getElementById('newRoleEmailInput');
+      const roleSel = document.getElementById('newRoleLevelSelect');
+      const email = emailInp.value.trim().toLowerCase();
+      if (!email || !email.includes('@')) {
+        showToast('Vul een geldig e-mailadres in', true);
+        return;
+      }
+      if (isSuperAdminEmail(email)) {
+        showToast('Dit account is al hoofdbeheerder', true);
+        return;
+      }
+      await updateUserRoleInFirebase(email, roleSel.value);
+      emailInp.value = '';
+    }
+
+    async function updateUserRoleInFirebase(email, newRole) {
+      if (!canCurrentUserManageRoles() || !fbDb) return;
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      const key = emailToFirebaseKey(cleanEmail);
+      try {
+        await fbDb.ref(`sto_roles/${key}`).set({
+          email: cleanEmail,
+          role: newRole === 'editor' ? 'editor' : 'viewer',
+          updatedBy: fbUser.email,
+          updatedAt: Date.now()
+        });
+        showToast(`Rechten voor ${cleanEmail}: ${newRole === 'editor' ? 'Mag bewerken' : 'Alleen kijken'}`);
+      } catch (err) {
+        console.error(err);
+        showToast('Kon rechten niet opslaan: controleer Firebase Rules op sto_roles', true);
+      }
+    }
+
+    async function removeUserRoleFromFirebase(email) {
+      if (!canCurrentUserManageRoles() || !fbDb) return;
+      const key = emailToFirebaseKey(email);
+      try {
+        await fbDb.ref(`sto_roles/${key}`).remove();
+        showToast(`${email} teruggezet naar standaard (Alleen kijken)`);
+      } catch (err) {
+        console.error(err);
+        showToast('Fout bij verwijderen rol', true);
+      }
+    }
+
     function updateCloudHeaderUI(state, detailText = '') {
       const dot = document.getElementById('cloudStatusDot');
       const label = document.getElementById('cloudStatusLabel');
@@ -4728,12 +4999,24 @@
       if (!dot || !label || !btn) return;
 
       if (state === 'connected') {
-        dot.className = 'h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse';
-        label.textContent = detailText ? `Live • ${detailText}` : 'Live Sync';
-        btn.className = 'flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all border shadow-sm bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800';
+        const editable = canCurrentUserEdit();
+        const roleTag = fbCurrentUserRole === 'admin'
+          ? 'Beheerder'
+          : (editable ? 'Bewerken' : 'Alleen kijken');
+
+        if (editable) {
+          dot.className = 'h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse';
+          label.textContent = detailText ? `Live • ${detailText} (${roleTag})` : `Live (${roleTag})`;
+          btn.className = 'flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all border shadow-sm bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800';
+        } else {
+          dot.className = 'h-2.5 w-2.5 rounded-full bg-sky-500';
+          label.textContent = detailText ? `${detailText} • Alleen kijken` : 'Alleen kijken';
+          btn.className = 'flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all border shadow-sm bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/60 dark:hover:bg-sky-900/60 text-sky-800 dark:text-sky-300 border-sky-300 dark:border-sky-800';
+        }
+
         if (activeBox && emailEl) {
           activeBox.classList.remove('hidden');
-          emailEl.textContent = `${fbUser?.email || ''} • Ruimte: ${fbRoomPath}`;
+          emailEl.textContent = `${fbUser?.email || ''} • Rol: ${roleTag} • Ruimte: ${fbRoomPath}`;
         }
       } else if (state === 'auth_required') {
         dot.className = 'h-2.5 w-2.5 rounded-full bg-amber-500';
@@ -4916,7 +5199,7 @@
     }
 
     function scheduleCloudSyncPush() {
-      if (!fbDbRef || !fbUser) return;
+      if (!fbDbRef || !fbUser || !canCurrentUserEdit()) return;
       clearTimeout(fbPushTimer);
       fbPushTimer = setTimeout(() => {
         pushLocalStateToFirebase(false);
@@ -4925,6 +5208,10 @@
 
     async function pushLocalStateToFirebase(manualTrigger = false) {
       if (!fbDbRef || !fbUser) return;
+      if (!canCurrentUserEdit()) {
+        if (manualTrigger) showToast('Alleen-lezen modus: je kunt niet naar de cloud schrijven', true);
+        return;
+      }
       const stateToSend = {
         originMs: timelineOriginMs,
         tasks: JSON.parse(JSON.stringify(tasks)),
@@ -4943,8 +5230,30 @@
         }
       } catch (err) {
         console.error('Firebase schrijffout:', err);
-        showToast('Cloud-opslag fout: controleer Database Rules in Firebase', true);
+        showToast('Geen schrijfrechten in Firebase — controleer je gebruikersrol of Database Rules', true);
       }
+    }
+
+    function attachRolesListener() {
+      if (!fbDb || !fbUser) return;
+      if (fbRolesRef) fbRolesRef.off();
+
+      fbRolesRef = fbDb.ref('sto_roles');
+      fbRolesRef.on('value', (snap) => {
+        fbRolesMap = snap.val() || {};
+        const prevRole = fbCurrentUserRole;
+        recomputeCurrentUserRole();
+        const shortUser = (fbUser?.email || '').split('@')[0];
+        updateCloudHeaderUI('connected', shortUser);
+        applyReadOnlyPermissionsUI();
+        if (prevRole !== fbCurrentUserRole) {
+          renderAll();
+        }
+      }, (err) => {
+        console.warn('Kon sto_roles niet lezen:', err);
+        recomputeCurrentUserRole();
+        applyReadOnlyPermissionsUI();
+      });
     }
 
     function attachRealtimeDatabaseListener() {
@@ -4957,10 +5266,12 @@
       fbDbRef.on('value', (snapshot) => {
         const remote = snapshot.val();
         if (!remote || !Array.isArray(remote.tasks)) {
-          // Database is nog leeg -> upload de huidige planning als startpunt
+          // Database is nog leeg -> upload alleen als deze gebruiker bewerkrechten heeft
           if (!initialSnapshotHandled) {
             initialSnapshotHandled = true;
-            pushLocalStateToFirebase(false);
+            if (canCurrentUserEdit()) {
+              pushLocalStateToFirebase(false);
+            }
           }
           return;
         }
@@ -5029,14 +5340,24 @@
           fbUser = user;
           if (user) {
             document.getElementById('authGateModal').classList.add('hidden');
+            recomputeCurrentUserRole();
             const shortUser = (user.email || '').split('@')[0];
             updateCloudHeaderUI('connected', shortUser);
+            applyReadOnlyPermissionsUI();
+            attachRolesListener();
             attachRealtimeDatabaseListener();
+            renderAll();
           } else {
             if (fbDbRef) {
               fbDbRef.off();
               fbDbRef = null;
             }
+            if (fbRolesRef) {
+              fbRolesRef.off();
+              fbRolesRef = null;
+            }
+            fbCurrentUserRole = 'viewer';
+            applyReadOnlyPermissionsUI();
             updateCloudHeaderUI('auth_required');
             if (!fbOfflineBypass) {
               document.getElementById('authGateModal').classList.remove('hidden');
