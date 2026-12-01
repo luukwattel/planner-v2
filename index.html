@@ -6148,6 +6148,13 @@
           updatedBy: fbUser.email,
           updatedAt: Date.now()
         });
+        const assignedUsers = (fbProjectRolesMap && fbProjectRolesMap[projectId]) || {};
+        for (const uKey of Object.keys(assignedUsers)) {
+          const uRec = assignedUsers[uKey];
+          if (uRec && uRec.email) {
+            await syncUserProjectIndexEntry(uRec.email, projectId, nextName.trim(), uRec.role);
+          }
+        }
         updateProjectSelectorUI();
         renderRoleManagerList();
         showToast(`Projectnaam gewijzigd naar "${nextName.trim()}"`);
@@ -6169,6 +6176,13 @@
         return;
       }
       try {
+        const assignedUsersBeforeDel = (fbProjectRolesMap && fbProjectRolesMap[projectId]) || {};
+        for (const uKey of Object.keys(assignedUsersBeforeDel)) {
+          const uRec = assignedUsersBeforeDel[uKey];
+          if (uRec && uRec.email) {
+            await syncUserProjectIndexEntry(uRec.email, projectId, '', 'none');
+          }
+        }
         await fbDb.ref(`sto_projects/${projectId}`).remove();
         await fbDb.ref(`sto_project_roles/${projectId}`).remove();
         await fbDb.ref(`sto_rooms/${projectId}`).remove();
@@ -6338,23 +6352,44 @@
       emailInp.value = '';
     }
 
+    async function syncUserProjectIndexEntry(email, projectId, projectName, role) {
+      if (!fbDb || !fbUser) return;
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      if (!cleanEmail || isSuperAdminEmail(cleanEmail)) return;
+      const key = emailToFirebaseKey(cleanEmail);
+      const ref = fbDb.ref(`sto_user_projects/${key}/${projectId}`);
+      if (!role || role === 'none') {
+        await ref.remove();
+      } else {
+        await ref.set({
+          id: projectId,
+          name: projectName || getAllProjectsCatalog()[projectId]?.name || projectId,
+          role: role === 'editor' ? 'editor' : 'viewer',
+          updatedBy: fbUser.email,
+          updatedAt: Date.now()
+        });
+      }
+    }
+
     async function updateUserRoleInFirebase(email, newRole) {
       if (!canCurrentUserManageRoles() || !fbDb) return;
       const cleanEmail = String(email || '').trim().toLowerCase();
       const key = emailToFirebaseKey(cleanEmail);
       const targetProjId = fbManageRoleProjectId || fbRoomPath || DEFAULT_PROJECT_ID;
       const projName = getAllProjectsCatalog()[targetProjId]?.name || targetProjId;
+      const normalizedRole = newRole === 'editor' ? 'editor' : 'viewer';
       try {
         await fbDb.ref(`sto_project_roles/${targetProjId}/${key}`).set({
           email: cleanEmail,
-          role: newRole === 'editor' ? 'editor' : 'viewer',
+          role: normalizedRole,
           updatedBy: fbUser.email,
           updatedAt: Date.now()
         });
-        showToast(`${cleanEmail} → ${newRole === 'editor' ? 'Mag bewerken' : 'Alleen kijken'} in "${projName}"`);
+        await syncUserProjectIndexEntry(cleanEmail, targetProjId, projName, normalizedRole);
+        showToast(`${cleanEmail} → ${normalizedRole === 'editor' ? 'Mag bewerken' : 'Alleen kijken'} in "${projName}"`);
       } catch (err) {
         console.error(err);
-        showToast('Kon projectrechten niet opslaan: controleer Firebase Rules op sto_project_roles', true);
+        showToast('Kon projectrechten niet opslaan: controleer Firebase Rules op sto_project_roles / sto_user_projects', true);
       }
     }
 
@@ -6366,6 +6401,7 @@
       const projName = getAllProjectsCatalog()[targetProjId]?.name || targetProjId;
       try {
         await fbDb.ref(`sto_project_roles/${targetProjId}/${key}`).remove();
+        await syncUserProjectIndexEntry(cleanEmail, targetProjId, projName, 'none');
         if (targetProjId === DEFAULT_PROJECT_ID) {
           await fbDb.ref(`sto_roles/${key}`).remove();
         }
@@ -6754,6 +6790,18 @@
         fbProjectRolesRef = fbDb.ref('sto_project_roles');
         fbProjectRolesRef.on('value', (snap) => {
           fbProjectRolesMap = snap.val() || {};
+          // Synchroniseer bestaande rechten ook naar de persoonlijke projectindex sto_user_projects
+          const catalogNow = getAllProjectsCatalog();
+          Object.keys(fbProjectRolesMap).forEach(pid => {
+            const usersObj = fbProjectRolesMap[pid] || {};
+            const pTitle = catalogNow[pid]?.name || pid;
+            Object.keys(usersObj).forEach(uKey => {
+              const rec = usersObj[uKey];
+              if (rec && rec.email && !isSuperAdminEmail(rec.email)) {
+                syncUserProjectIndexEntry(rec.email, pid, pTitle, rec.role).catch(() => {});
+              }
+            });
+          });
           handleProjectsOrRolesUpdated();
         }, (err) => {
           console.warn('Kon sto_project_roles niet lezen:', err);
@@ -6773,6 +6821,36 @@
         fbProjectsMap = {};
         fbProjectRolesMap = {};
         fbLegacyRolesMap = {};
+
+        // Lees eigen persoonlijke projectenlijst (sto_user_projects/<myKey>) zodat alle toegewezen projecten zichtbaar zijn
+        const myUserProjectsRef = fbDb.ref(`sto_user_projects/${myKey}`);
+        myUserProjectsRef.on('value', (snap) => {
+          const userProjs = snap.val() || {};
+          Object.keys(userProjs).forEach(pid => {
+            const entry = userProjs[pid];
+            if (!entry || !entry.role) return;
+            fbProjectsMap[pid] = {
+              id: pid,
+              name: entry.name || pid
+            };
+            if (!fbProjectRolesMap[pid]) fbProjectRolesMap[pid] = {};
+            fbProjectRolesMap[pid][myKey] = {
+              email: fbUser.email,
+              role: entry.role
+            };
+          });
+          // Verwijder projecten die niet meer in userProjs staan (behalve default indien via legacy sto_roles)
+          Object.keys(fbProjectsMap).forEach(pid => {
+            if (!userProjs[pid]) {
+              delete fbProjectsMap[pid];
+              if (fbProjectRolesMap[pid]) delete fbProjectRolesMap[pid][myKey];
+            }
+          });
+          handleProjectsOrRolesUpdated();
+        }, (err) => {
+          console.warn('Kon sto_user_projects niet lezen:', err);
+        });
+        fbUserRowListeners.push(myUserProjectsRef);
 
         // Controleer eigen toegang op het standaardproject (sto_project_roles/sto_turnaround_2026/<myKey> en legacy sto_roles/<myKey>)
         const myDefaultProjRoleRef = fbDb.ref(`sto_project_roles/${DEFAULT_PROJECT_ID}/${myKey}`);
