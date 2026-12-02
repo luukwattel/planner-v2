@@ -176,9 +176,23 @@
       }
     }
 
+    /* Toegankelijkheid: duidelijke toetsenbordfocus en hoog contrast */
+    :focus-visible {
+      outline: 2px solid #95D600 !important;
+      outline-offset: 2px !important;
+    }
+    .sr-only-focusable:not(:focus):not(:focus-within) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-[#95D600] selection:text-[#00424F]">
+  <a href="#plannerMainColumn" class="sr-only-focusable fixed top-2 left-2 z-[100] px-4 py-2 rounded-xl bg-[#95D600] text-[#00323C] font-extrabold text-xs shadow-lg">Direct naar planning</a>
 
   <!-- TOP CONTROL BAR (STRAKKE TWEE-ZONE LAYOUT) -->
   <header class="relative md:sticky md:top-0 z-[60] bg-[#00424F] border-b border-[#95D600]/35 shadow-md">
@@ -240,7 +254,7 @@
       <!-- Onderste rij in header: Actieknoppen strak op één lijn -->
       <div class="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2">
-          <button id="rodeDraadToggleBtn" onclick="toggleRodeDraadMode()" class="flex items-center gap-2 h-9 px-3 rounded-xl text-xs font-bold transition-all border shadow-sm bg-red-600 text-white border-red-500 shadow-red-600/30">
+          <button id="rodeDraadToggleBtn" type="button" aria-pressed="true" aria-label="Rode Draad markering aan of uit zetten" onclick="toggleRodeDraadMode()" class="flex items-center gap-2 h-9 px-3 rounded-xl text-xs font-bold transition-all border shadow-sm bg-red-600 text-white border-red-500 shadow-red-600/30">
             <span class="relative flex h-2.5 w-2.5">
               <span id="rdPing" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
               <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-white"></span>
@@ -260,13 +274,18 @@
         </div>
 
         <div class="flex items-center gap-2">
-          <button onclick="openTaskModal()" class="flex items-center gap-2 h-9 bg-[#95D600] hover:bg-[#82BC00] text-[#00323C] px-3.5 rounded-xl text-xs font-extrabold shadow-sm transition-all active:scale-95">
+          <button id="undoActionBtn" type="button" onclick="undoLastChange()" disabled title="Laatste wijziging ongedaan maken (Ctrl+Z)" aria-label="Laatste wijziging ongedaan maken" class="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-[#002E37] hover:bg-[#065768] disabled:opacity-40 disabled:pointer-events-none text-white border border-white/15 text-xs font-bold transition-all">
+            <i class="fa-solid fa-rotate-left text-[#95D600]"></i>
+            <span class="hidden md:inline">Ongedaan maken</span>
+          </button>
+
+          <button type="button" onclick="openTaskModal()" class="flex items-center gap-2 h-9 bg-[#95D600] hover:bg-[#82BC00] text-[#00323C] px-3.5 rounded-xl text-xs font-extrabold shadow-sm transition-all active:scale-95">
             <i class="fa-solid fa-plus"></i>
             <span>Nieuwe Taak</span>
           </button>
 
           <div class="relative">
-            <button onclick="toggleActionMenu()" id="actionMenuBtn" title="Opties & Export" class="h-9 w-9 flex items-center justify-center rounded-xl bg-[#002E37] hover:bg-[#065768] text-white border border-white/15 transition-colors">
+            <button type="button" onclick="toggleActionMenu()" id="actionMenuBtn" aria-haspopup="true" aria-expanded="false" aria-label="Meer acties en exportopties" title="Opties & Export" class="h-9 w-9 flex items-center justify-center rounded-xl bg-[#002E37] hover:bg-[#065768] text-white border border-white/15 transition-colors">
               <i class="fa-solid fa-sliders"></i>
             </button>
             <div id="actionMenu" class="hidden absolute right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-slate-800 shadow-2xl border border-slate-200 dark:border-slate-700 py-2 z-50">
@@ -753,9 +772,14 @@
             <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100">Contractor Bezetting &amp; Dubbele Boekingen</span>
             <span id="capacityHeaderSummary" class="text-[11px] font-mono text-slate-500 dark:text-slate-400"></span>
           </div>
-          <button type="button" onclick="toggleContractorCapacityPanel()" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
-            <span id="capacityCollapseText">Inklappen</span>
-          </button>
+          <div class="flex items-center gap-2.5">
+            <button type="button" id="onlyOverlapContractorsBtn" onclick="toggleOnlyOverlapContractorsFilter()" aria-pressed="false" class="hidden px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 border border-amber-400/50 text-[10px] font-extrabold transition-colors">
+              <i class="fa-solid fa-filter mr-1"></i><span id="onlyOverlapContractorsLabel">Alleen dubbele boekingen</span>
+            </button>
+            <button type="button" onclick="toggleContractorCapacityPanel()" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">
+              <span id="capacityCollapseText">Inklappen</span>
+            </button>
+          </div>
         </div>
         <div id="contractorCapacityBody" class="p-3.5 space-y-2.5"></div>
       </div>
@@ -850,7 +874,7 @@
   </nav>
 
   <!-- MODAL: SAP IW37N ENKEL DOCUMENT IMPORTEREN -->
-  <div id="sapImportModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="sapImportModal" role="dialog" aria-modal="true" aria-label="SAP Spreadsheet Importeren" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
       <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
         <div class="flex items-center gap-2.5">
@@ -950,7 +974,7 @@
   </div>
 
   <!-- MODAL: CONTRACTOR WERKALENDERS INSTELLEN -->
-  <div id="calendarsModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="calendarsModal" role="dialog" aria-modal="true" aria-label="Contractor Werkkalenders" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-3xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
       <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
         <div class="flex items-center gap-2.5">
@@ -1012,7 +1036,7 @@
   </div>
 
   <!-- MODAL: TAAK TOEVOEGEN / BEWERKEN (MET DATUMKIEZER) -->
-  <div id="taskModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="taskModal" role="dialog" aria-modal="true" aria-label="Taak Beheren" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
       <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
         <div class="flex items-center gap-2.5">
@@ -1164,7 +1188,14 @@
               <label for="progressPct">Voortgang (%)</label>
               <span id="progressLabel" class="font-mono text-indigo-600 dark:text-indigo-400">0%</span>
             </div>
-            <input type="range" id="progressPct" min="0" max="100" step="5" value="0" oninput="document.getElementById('progressLabel').textContent = this.value + '%'" class="w-full accent-indigo-600 mt-2 cursor-pointer">
+            <input type="range" id="progressPct" min="0" max="100" step="5" value="0" oninput="setModalQuickProgress(this.value, false)" class="w-full accent-indigo-600 mt-1.5 cursor-pointer">
+            <div class="flex items-center justify-between gap-1 mt-2" role="group" aria-label="Snelkeuze voortgang">
+              <button type="button" onclick="setModalQuickProgress(0, true)" class="flex-1 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-[10px] font-mono font-bold text-slate-700 dark:text-slate-200 transition-colors">0%</button>
+              <button type="button" onclick="setModalQuickProgress(25, true)" class="flex-1 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-[10px] font-mono font-bold text-slate-700 dark:text-slate-200 transition-colors">25%</button>
+              <button type="button" onclick="setModalQuickProgress(50, true)" class="flex-1 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-[10px] font-mono font-bold text-slate-700 dark:text-slate-200 transition-colors">50%</button>
+              <button type="button" onclick="setModalQuickProgress(75, true)" class="flex-1 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-[10px] font-mono font-bold text-slate-700 dark:text-slate-200 transition-colors">75%</button>
+              <button type="button" onclick="setModalQuickProgress(100, true)" class="flex-1 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40 text-[10px] font-mono font-extrabold transition-colors">100%</button>
+            </div>
           </div>
         </div>
 
@@ -1186,7 +1217,7 @@
   </div>
 
   <!-- BEVESTIGINGSMODAL BULK VERWIJDEREN (GANTT SELECTIE) -->
-  <div id="bulkDeleteModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="bulkDeleteModal" role="dialog" aria-modal="true" aria-label="Geselecteerde orders verwijderen" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl">
       <div class="flex items-start gap-3.5">
         <div class="w-11 h-11 rounded-2xl bg-rose-100 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
@@ -1219,7 +1250,7 @@
   </div>
 
   <!-- BEVESTIGINGSMODAL RESET -->
-  <div id="resetModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="resetModal" role="dialog" aria-modal="true" aria-label="SAP demo-data herstellen" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-sm w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl text-center">
       <div class="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-950/70 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto mb-4">
         <i class="fa-solid fa-rotate-left text-xl"></i>
@@ -1234,7 +1265,7 @@
   </div>
 
   <!-- LOGIN SCHERM OVERLAY (ACTIEF ZODRA FIREBASE IS GEKOPPELD) -->
-  <div id="authGateModal" class="hidden fixed inset-0 z-[70] overflow-y-auto bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+  <div id="authGateModal" role="dialog" aria-modal="true" aria-label="Team Login" class="hidden fixed inset-0 z-[70] overflow-y-auto bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
       <div class="px-6 py-5 bg-[#00424F] border-b-2 border-[#95D600] text-white flex items-center justify-between">
         <div class="flex items-center gap-3">
@@ -1308,7 +1339,7 @@
   </div>
 
   <!-- MODAL: FIREBASE CONFIGURATIE & ACCOUNTBEHEER -->
-  <div id="cloudSettingsModal" class="hidden fixed inset-0 z-[80] overflow-y-auto bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="cloudSettingsModal" role="dialog" aria-modal="true" aria-label="Account en Live Synchronisatie" class="hidden fixed inset-0 z-[80] overflow-y-auto bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
       <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
         <div class="flex items-center gap-2.5">
@@ -1467,7 +1498,7 @@
   </div>
 
   <!-- TOAST NOTIFICATIE -->
-  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+  <div id="toast" role="status" aria-live="polite" aria-atomic="true" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
     <div class="bg-slate-900 dark:bg-slate-800 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-3 text-xs font-semibold">
       <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-sm"></i>
       <span id="toastText">Opgeslagen</span>
@@ -1992,10 +2023,28 @@
     async function loadSingleSapSpreadsheet(file) {
       if (!file) return;
       const statusEl = document.getElementById('sapSingleFileStatus');
+      const MAX_SAP_BYTES = 10 * 1024 * 1024;
+      if (file.size > MAX_SAP_BYTES) {
+        parsedSapCombinedRows = [];
+        statusEl.innerHTML = `<span class="text-rose-500 font-bold">Bestand te groot (max 10 MB)</span>`;
+        updateSapPreviewBox();
+        return;
+      }
       try {
-        parsedSapCombinedRows = await readSingleIw37nSpreadsheet(file);
+        const rawRows = await readSingleIw37nSpreadsheet(file);
+        const MAX_SAP_ROWS = 2500;
+        parsedSapCombinedRows = rawRows.slice(0, MAX_SAP_ROWS).map(r => ({
+          ...r,
+          orderNumber: String(r.orderNumber || '').slice(0, 40),
+          orderDescription: String(r.orderDescription || '').slice(0, 220),
+          taskDescription: String(r.taskDescription || '').slice(0, 220),
+          functieplaats: String(r.functieplaats || '').slice(0, 80),
+          taakwerkplek: String(r.taakwerkplek || '').slice(0, 60),
+          verantwWerkplek: String(r.verantwWerkplek || '').slice(0, 60)
+        }));
+        const truncNote = rawRows.length > MAX_SAP_ROWS ? ` (afgekapt op ${MAX_SAP_ROWS})` : '';
         statusEl.innerHTML =
-          `<span class="text-emerald-600 dark:text-emerald-400 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>${escapeHTML(file.name)} (${parsedSapCombinedRows.length} regels)</span>`;
+          `<span class="text-emerald-600 dark:text-emerald-400 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>${escapeHTML(file.name)} (${parsedSapCombinedRows.length} regels${truncNote})</span>`;
       } catch (err) {
         parsedSapCombinedRows = [];
         statusEl.innerHTML =
@@ -2950,7 +2999,18 @@
           const cal = getContractorCalendar(c);
           return `<option value="${escapeHTML(c)}">${escapeHTML(c)} (${cal.daysPerWeek}d×${cal.hoursPerDay}u)</option>`;
         }).join('');
-      if (contractors.includes(curC)) cSelect.value = curC;
+      if (window._pendingSessionOrderFilter && orderMetaMap.has(window._pendingSessionOrderFilter)) {
+        orderSelect.value = window._pendingSessionOrderFilter;
+        delete window._pendingSessionOrderFilter;
+      } else if (orderMetaMap.has(curOrder)) {
+        orderSelect.value = curOrder;
+      }
+      if (window._pendingSessionContractorFilter && contractors.includes(window._pendingSessionContractorFilter)) {
+        cSelect.value = window._pendingSessionContractorFilter;
+        delete window._pendingSessionContractorFilter;
+      } else if (contractors.includes(curC)) {
+        cSelect.value = curC;
+      }
     }
 
     function getFilteredTasks(cpm) {
@@ -3101,6 +3161,7 @@
       const enriched = cpm.enrichedMap.get(taskId);
       const currentlyCritical = enriched ? Boolean(enriched.isCritical) : Boolean(task.manualCritical);
 
+      pushUndoSnapshot(`Rode Draad ${task.woNumber}`);
       // Wissel direct tussen Rode Draad AAN (true) en Parallel / UIT (false)
       task.manualCritical = !currentlyCritical;
       recordProjectActivity(`${task.woNumber}${task.actNumber ? '#' + task.actNumber : ''} ${task.manualCritical ? 'op Rode Draad gezet' : 'op Parallel gezet'}`, task.name, 'critical');
@@ -3345,6 +3406,7 @@
       });
 
       const deletedTaskCount = idsToDelete.size;
+      pushUndoSnapshot(`Bulk verwijder (${deletedTaskCount} taken)`);
       tasks = tasks.filter(t => !idsToDelete.has(t.id));
       selectedTaskIds.clear();
       lastSelectedRowIndex = null;
@@ -3842,6 +3904,7 @@
       if (pendingStartHour !== undefined) {
         const task = tasks.find(t => t.id === taskId);
         if (task && task.startHour !== pendingStartHour) {
+          pushUndoSnapshot(`Verplaats ${task.woNumber}`);
           task.startHour = pendingStartHour;
           const fmt = formatShutdownTime(pendingStartHour);
           recordProjectActivity(`Taak ${task.woNumber}${task.actNumber ? '#' + task.actNumber : ''} verschoven`, `Nieuwe start: ${fmt.label}`, 'move');
@@ -4049,6 +4112,7 @@
       const banner = document.getElementById('rodeDraadBanner');
 
       if (rodeDraadActive) {
+        btn.setAttribute('aria-pressed', 'true');
         btn.className = 'flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all border shadow-sm bg-red-600 text-white border-red-500 shadow-red-600/30';
         btn.innerHTML = `
           <span class="relative flex h-2.5 w-2.5">
@@ -4059,6 +4123,7 @@
         `;
         banner.classList.remove('hidden');
       } else {
+        btn.setAttribute('aria-pressed', 'false');
         btn.className = 'flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all border shadow-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700';
         btn.innerHTML = `
           <span class="h-2.5 w-2.5 rounded-full bg-slate-400"></span>
@@ -4135,6 +4200,34 @@
       showToast(`${task.ptwNumber} status: ${newStatus}`);
     }
 
+    async function pushSingleTaskProgressToFirebase(taskId, progressPct, statusStr) {
+      if (!fbDbRef || !fbUser || !canCurrentUserReportProgress()) return false;
+      const taskIdx = tasks.findIndex(t => t.id === taskId);
+      if (taskIdx === -1) return false;
+      try {
+        await fbDbRef.child(`tasks/${taskIdx}`).update({
+          progress: progressPct,
+          status: statusStr
+        });
+        await fbDbRef.update({
+          activityLog: JSON.parse(JSON.stringify(activityLog.slice(0, 50))),
+          updatedAt: Date.now(),
+          updatedBy: fbUser.email || fbUser.uid
+        });
+        fbLastPushedHash = computeStateSyncHash({
+          originMs: timelineOriginMs,
+          tasks,
+          calendars: contractorCalendars,
+          activityLog: activityLog.slice(0, 50)
+        });
+        hasPendingCloudWrite = false;
+        return true;
+      } catch (err) {
+        console.warn('Granulaire voortgangs-sync teruggevallen op volledige sync:', err);
+        return false;
+      }
+    }
+
     function quickUpdateProgress(id, newVal) {
       if (!canCurrentUserReportProgress()) {
         renderAll();
@@ -4143,14 +4236,17 @@
       }
       const task = tasks.find(t => t.id === id);
       if (!task) return;
-      const pct = Number(newVal);
+      const pct = Math.min(100, Math.max(0, Math.round(Number(newVal) || 0)));
       task.progress = pct;
       if (pct === 100) task.status = 'Gereed';
       else if (pct > 0 && task.status === 'Niet gestart') task.status = 'In uitvoering';
       else if (pct === 0 && task.status === 'Gereed') task.status = 'Niet gestart';
       recordProjectActivity(`Voortgang ${task.woNumber}${task.actNumber ? '#' + task.actNumber : ''} → ${pct}%`, task.name, 'progress');
-      saveTasks();
+      saveTasks(true);
       renderAll();
+      pushSingleTaskProgressToFirebase(task.id, task.progress, task.status).then(ok => {
+        if (!ok) scheduleCloudSyncPush();
+      });
     }
 
     function autoScheduleFromDependencies() {
@@ -4193,6 +4289,7 @@
       document.getElementById('actionMenu').classList.add('hidden');
       sanitizeTasksGraph();
 
+      pushUndoSnapshot('Herstel keten-overlaps');
       const cpm = calculateCriticalPath();
       let resolvedCount = 0;
 
@@ -4483,7 +4580,12 @@
         delBtn.classList.add('hidden');
       }
 
+      lastModalTriggerEl = document.activeElement;
       modal.classList.remove('hidden');
+      setTimeout(() => {
+        const firstFocusable = progressOnly ? document.getElementById('execStatus') : document.getElementById('woNumber');
+        firstFocusable?.focus();
+      }, 30);
     }
 
     function closeTaskModal() {
@@ -4524,9 +4626,12 @@
           existingTask.name,
           'progress'
         );
-        saveTasks();
+        saveTasks(true);
         closeTaskModal();
         renderAll();
+        pushSingleTaskProgressToFirebase(existingTask.id, existingTask.progress, existingTask.status).then(ok => {
+          if (!ok) scheduleCloudSyncPush();
+        });
         showToast(`Voortgang van ${existingTask.woNumber} bijgewerkt naar ${nextPct}%`);
         return;
       }
@@ -4581,6 +4686,7 @@
         isSeedDemo: false
       };
 
+      pushUndoSnapshot(id ? `Bewerk ${payload.woNumber}` : `Nieuwe taak ${payload.woNumber}`);
       if (id) {
         const idx = tasks.findIndex(t => t.id === id);
         if (idx !== -1) tasks[idx] = payload;
@@ -4607,6 +4713,7 @@
         setTaskPredecessorIds(t, remaining);
       });
       const delObj = tasks.find(t => t.id === id);
+      pushUndoSnapshot(`Verwijder ${delObj ? delObj.woNumber : 'taak'}`);
       tasks = tasks.filter(t => t.id !== id);
       if (delObj) recordProjectActivity(`Taak ${delObj.woNumber}${delObj.actNumber ? '#' + delObj.actNumber : ''} verwijderd`, delObj.name, 'delete');
       saveTasks();
@@ -4626,6 +4733,117 @@
     }
 
     let onlyShiftedDayFilterActive = false;
+    let onlyOverlapContractorsFilterActive = false;
+    let undoHistoryStack = [];
+    const MAX_UNDO_STEPS = 12;
+    let hasPendingCloudWrite = false;
+    let lastModalTriggerEl = null;
+
+    function pushUndoSnapshot(label = 'Wijziging') {
+      try {
+        undoHistoryStack.push({
+          label,
+          originMs: timelineOriginMs,
+          tasks: JSON.parse(JSON.stringify(tasks)),
+          calendars: JSON.parse(JSON.stringify(contractorCalendars))
+        });
+        if (undoHistoryStack.length > MAX_UNDO_STEPS) {
+          undoHistoryStack.shift();
+        }
+        updateUndoButtonState();
+      } catch (_) {}
+    }
+
+    function updateUndoButtonState() {
+      const btn = document.getElementById('undoActionBtn');
+      if (!btn) return;
+      const canEdit = canCurrentUserEdit();
+      if (!canEdit) {
+        btn.classList.add('hidden');
+        return;
+      }
+      btn.classList.remove('hidden');
+      btn.disabled = undoHistoryStack.length === 0;
+      btn.title = undoHistoryStack.length > 0
+        ? `Ongedaan maken: ${undoHistoryStack[undoHistoryStack.length - 1].label} (Ctrl+Z)`
+        : 'Geen acties om ongedaan te maken';
+    }
+
+    function undoLastChange() {
+      if (!canCurrentUserEdit() || undoHistoryStack.length === 0) return;
+      const prev = undoHistoryStack.pop();
+      timelineOriginMs = prev.originMs;
+      tasks = prev.tasks;
+      contractorCalendars = prev.calendars;
+      updateUndoButtonState();
+      saveCalendars(true);
+      sanitizeTasksGraph();
+      recordProjectActivity(`Ongedaan gemaakt: ${prev.label}`, '', 'edit');
+      saveTasks();
+      renderAll();
+      showToast(`Ongedaan gemaakt: ${prev.label}`);
+    }
+
+    function setModalQuickProgress(val, syncStatus = true) {
+      const pct = Math.min(100, Math.max(0, Math.round(Number(val) || 0)));
+      const slider = document.getElementById('progressPct');
+      const lbl = document.getElementById('progressLabel');
+      const statusSel = document.getElementById('execStatus');
+      if (slider) slider.value = pct;
+      if (lbl) lbl.textContent = `${pct}%`;
+      if (syncStatus && statusSel) {
+        if (pct === 100) statusSel.value = 'Gereed';
+        else if (pct > 0 && statusSel.value === 'Niet gestart') statusSel.value = 'In uitvoering';
+        else if (pct === 0 && statusSel.value === 'Gereed') statusSel.value = 'Niet gestart';
+      }
+    }
+
+    function toggleOnlyOverlapContractorsFilter() {
+      onlyOverlapContractorsFilterActive = !onlyOverlapContractorsFilterActive;
+      const btn = document.getElementById('onlyOverlapContractorsBtn');
+      const lbl = document.getElementById('onlyOverlapContractorsLabel');
+      if (btn && lbl) {
+        btn.setAttribute('aria-pressed', String(onlyOverlapContractorsFilterActive));
+        if (onlyOverlapContractorsFilterActive) {
+          btn.className = 'px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 text-[10px] font-extrabold shadow-sm transition-colors';
+          lbl.textContent = 'Toon alle contractors';
+        } else {
+          btn.className = 'px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 border border-amber-400/50 text-[10px] font-extrabold transition-colors';
+          lbl.textContent = 'Alleen dubbele boekingen';
+        }
+      }
+      renderContractorCapacityHistogram(lastCpmResult || calculateCriticalPath());
+    }
+
+    const SESSION_FILTERS_KEY = 'sto_planner_session_filters_v1';
+    function saveFiltersToSession() {
+      try {
+        sessionStorage.setItem(SESSION_FILTERS_KEY, JSON.stringify({
+          q: document.getElementById('searchInput')?.value || '',
+          date: document.getElementById('dateFilterInput')?.value || '',
+          order: document.getElementById('orderFilter')?.value || 'ALL',
+          contractor: document.getElementById('contractorFilter')?.value || 'ALL',
+          ptw: document.getElementById('ptwFilter')?.value || 'ALL',
+          onlyCrit: Boolean(document.getElementById('onlyCriticalCheckbox')?.checked)
+        }));
+      } catch (_) {}
+    }
+
+    function restoreFiltersFromSession() {
+      try {
+        const raw = sessionStorage.getItem(SESSION_FILTERS_KEY);
+        if (!raw) return;
+        const st = JSON.parse(raw);
+        if (st.q && document.getElementById('searchInput')) document.getElementById('searchInput').value = st.q;
+        if (st.date && document.getElementById('dateFilterInput')) document.getElementById('dateFilterInput').value = st.date;
+        if (st.ptw && document.getElementById('ptwFilter')) document.getElementById('ptwFilter').value = st.ptw;
+        if (typeof st.onlyCrit === 'boolean' && document.getElementById('onlyCriticalCheckbox')) {
+          document.getElementById('onlyCriticalCheckbox').checked = st.onlyCrit;
+        }
+        window._pendingSessionOrderFilter = st.order || 'ALL';
+        window._pendingSessionContractorFilter = st.contractor || 'ALL';
+      } catch (_) {}
+    }
 
     function toggleOnlyShiftedFilter() {
       onlyShiftedDayFilterActive = !onlyShiftedDayFilterActive;
@@ -4689,6 +4907,7 @@
     }
 
     function updateFilterBarIndicators(cpm) {
+      saveFiltersToSession();
       const filtered = getFilteredTasks(cpm);
       const active = isAnyFilterActive();
       const clearBtn = document.getElementById('clearFiltersBtn');
@@ -5886,7 +6105,9 @@
     }
 
     function toggleActionMenu() {
-      document.getElementById('actionMenu').classList.toggle('hidden');
+      const m = document.getElementById('actionMenu');
+      m.classList.toggle('hidden');
+      document.getElementById('actionMenuBtn')?.setAttribute('aria-expanded', String(!m.classList.contains('hidden')));
     }
 
     function requestResetDemo() {
@@ -6311,6 +6532,8 @@
             </div>
           ` : '';
 
+          if (onlyOverlapContractorsFilterActive && !hasOverlap) return;
+
           rowsHtml.push(`
             <div class="p-2.5 rounded-xl bg-white dark:bg-slate-800/80 border ${hasOverlap ? 'border-amber-400/80 dark:border-amber-500/80' : 'border-slate-200 dark:border-slate-700/70'} text-xs">
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -6333,6 +6556,14 @@
       body.innerHTML = rowsHtml.join('');
       if (summaryEl) {
         summaryEl.textContent = `• ${byContractor.size} contractor(s) • ${totalDoubleBookedContractors > 0 ? totalDoubleBookedContractors + ' met gelijktijdige klussen' : 'Geen conflicten'}`;
+      }
+      const overlapFilterBtn = document.getElementById('onlyOverlapContractorsBtn');
+      if (overlapFilterBtn) {
+        if (totalDoubleBookedContractors > 0 || onlyOverlapContractorsFilterActive) {
+          overlapFilterBtn.classList.remove('hidden');
+        } else {
+          overlapFilterBtn.classList.add('hidden');
+        }
       }
       if (badgeEl) {
         if (totalDoubleBookedContractors > 0 && firstGlobalOverlap) {
@@ -7266,9 +7497,20 @@
         fbDbRef.off();
         fbDbRef = null;
       }
+      // Wis lokale taak- en activiteitencache bij uitloggen (veilig op gedeelde werkplek-pc's)
+      try {
+        localStorage.removeItem(getProjectStorageKey());
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (_) {}
+      tasks = [];
+      activityLog = [];
+      undoHistoryStack = [];
+      hasPendingCloudWrite = false;
+      updateUndoButtonState();
       await fbAuth.signOut();
       closeCloudSettingsModal();
-      showToast('Uitgelogd');
+      renderAll();
+      showToast('Uitgelogd en lokale sessiegegevens gewist');
     }
 
     function computeStateSyncHash(payloadObj) {
@@ -7282,6 +7524,7 @@
 
     function scheduleCloudSyncPush() {
       if (!fbDbRef || !fbUser || !canCurrentUserReportProgress()) return;
+      hasPendingCloudWrite = true;
       clearTimeout(fbPushTimer);
       fbPushTimer = setTimeout(() => {
         pushLocalStateToFirebase(false);
@@ -7308,6 +7551,7 @@
       try {
         await fbDbRef.set(stateToSend);
         fbLastPushedHash = newHash;
+        hasPendingCloudWrite = false;
         if (manualTrigger) {
           showToast('Planning gesynchroniseerd met cloud');
         }
@@ -7764,14 +8008,63 @@
       }, 150);
     });
 
+    window.addEventListener('keydown', (e) => {
+      // Escape sluit geopende modals en dropdown-menu's
+      if (e.key === 'Escape') {
+        const actionMenu = document.getElementById('actionMenu');
+        if (actionMenu && !actionMenu.classList.contains('hidden')) {
+          actionMenu.classList.add('hidden');
+          document.getElementById('actionMenuBtn')?.setAttribute('aria-expanded', 'false');
+          return;
+        }
+        const closableModals = [
+          ['taskModal', closeTaskModal],
+          ['sapImportModal', closeSapImportModal],
+          ['calendarsModal', closeCalendarsModal],
+          ['bulkDeleteModal', closeBulkDeleteModal],
+          ['resetModal', closeResetModal],
+          ['cloudSettingsModal', closeCloudSettingsModal]
+        ];
+        for (const [mId, closeFn] of closableModals) {
+          const el = document.getElementById(mId);
+          if (el && !el.classList.contains('hidden')) {
+            closeFn();
+            if (lastModalTriggerEl && typeof lastModalTriggerEl.focus === 'function') {
+              lastModalTriggerEl.focus();
+            }
+            return;
+          }
+        }
+      }
+      // Ctrl+Z / Cmd+Z maakt laatste wijziging ongedaan (buiten tekstvelden)
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        const tag = (document.activeElement?.tagName || '').toLowerCase();
+        if (tag !== 'input' && tag !== 'textarea' && tag !== 'select') {
+          if (canCurrentUserEdit() && undoHistoryStack.length > 0) {
+            e.preventDefault();
+            undoLastChange();
+          }
+        }
+      }
+    });
+
+    window.addEventListener('beforeunload', (e) => {
+      if (hasPendingCloudWrite && fbDbRef && fbUser) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+
     window.addEventListener('DOMContentLoaded', () => {
       initTheme();
       loadCalendars();
       loadTasks();
+      restoreFiltersFromSession();
       const firstTwo = Array.from(new Set(tasks.map(t => t.woNumber))).slice(0, 2);
       firstTwo.forEach(n => expandedOrders.add(n));
       try { localStorage.removeItem('sto_control_viewport_pref_v1'); } catch (_) {}
       applyViewportDisplayState(true);
+      updateUndoButtonState();
       switchView(currentView);
       initFirebaseIntegration();
     });
