@@ -144,8 +144,30 @@
     html:not(.dark) header p {
       color: #CBE0E4 !important;
     }
+    /* Proportionele schaling op basis van schermgrootte */
+    html {
+      font-size: clamp(13px, 0.72vw + 4.5px, 16.5px);
+    }
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+    @media (min-width: 1024px) and (max-width: 1366px) {
+      html {
+        font-size: 13.5px;
+      }
+    }
+    @media (min-width: 1921px) {
+      html {
+        font-size: clamp(16px, 0.8vw, 19px);
+      }
+    }
+
     /* Mobiele optimalisaties & touch-friendly weergave */
     @media (max-width: 767px) {
+      html {
+        font-size: clamp(13.5px, 3.6vw, 15.5px);
+      }
       .gantt-scroll {
         -webkit-overflow-scrolling: touch;
       }
@@ -160,7 +182,7 @@
 
   <!-- TOP CONTROL BAR (STRAKKE TWEE-ZONE LAYOUT) -->
   <header class="relative md:sticky md:top-0 z-[60] bg-[#00424F] border-b border-[#95D600]/35 shadow-md">
-    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-2.5 space-y-2.5">
+    <div class="max-w-[1920px] w-full mx-auto px-3 sm:px-5 lg:px-6 py-2.5 space-y-2">
       <!-- Bovenste rij: Links PreZero logo + "LW Planner" + actief project | Rechts Projectwisselaar + Account status -->
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
@@ -305,12 +327,12 @@
     </div>
   </header>
 
-  <!-- HOOFDCONTAINER (MET RECHTER LIVE ACTIVITEITENLOG ZIJBANNER) -->
-  <main class="flex-1 max-w-[1880px] w-full mx-auto px-3 sm:px-5 py-3.5 flex flex-col lg:flex-row items-start gap-4">
+  <!-- HOOFDCONTAINER (PROPORTIONEEL SCHALEND MET RECHTER LIVE ACTIVITEITENLOG ZIJBANNER) -->
+  <main class="flex-1 max-w-[1920px] w-full mx-auto px-3 sm:px-5 lg:px-6 py-3.5 flex flex-col lg:flex-row items-start gap-3.5 xl:gap-4">
     <div id="plannerMainColumn" class="flex-1 min-w-0 w-full space-y-3.5">
 
     <!-- KPI DASHBOARD HEADER -->
-    <section id="kpiDashboardGrid" class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-4">
+    <section id="kpiDashboardGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3 xl:gap-3.5">
       <div class="bg-white dark:bg-slate-900 rounded-2xl p-3 border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
         <div class="flex items-start justify-between">
           <div>
@@ -668,10 +690,11 @@
             <span>Nu / Vandaag</span>
           </button>
 
-          <div class="inline-flex items-center rounded-lg p-0.5 bg-slate-200/80 dark:bg-slate-900 border border-slate-300/80 dark:border-slate-700" title="Tijdlijn zoomniveau">
+          <div class="inline-flex items-center rounded-lg p-0.5 bg-slate-200/80 dark:bg-slate-900 border border-slate-300/80 dark:border-slate-700" title="Tijdlijn zoomniveau (schaalt proportioneel mee met schermbreedte)">
             <button type="button" onclick="setGanttZoomLevel('hour')" id="zoomBtn-hour" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-white dark:bg-[#00424F] text-slate-900 dark:text-[#95D600] shadow-sm transition-all">Uur</button>
             <button type="button" onclick="setGanttZoomLevel('day')" id="zoomBtn-day" class="px-2 py-0.5 rounded-md text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all">Dag</button>
             <button type="button" onclick="setGanttZoomLevel('week')" id="zoomBtn-week" class="px-2 py-0.5 rounded-md text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all">Week</button>
+            <button type="button" onclick="setGanttZoomLevel('fit')" id="zoomBtn-fit" class="px-2 py-0.5 rounded-md text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all">Passend</button>
           </div>
 
           <button type="button" onclick="toggleCompactGanttRows()" id="compactRowsToggleBtn" title="Schakel tussen normale en compacte rijhoogte in de Gantt" class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[11px] font-bold transition-colors">
@@ -780,8 +803,8 @@
 
     </div>
 
-    <!-- OPTIE 4: LIVE ACTIVITEITENLOG ZIJBANNER RECHTS (ZOALS AANGEGEVEN IN ROOD KADER) -->
-    <aside id="liveActivitySidebar" class="w-full lg:w-72 xl:w-80 shrink-0 lg:sticky lg:top-[116px] bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col max-h-[calc(100vh-134px)]">
+    <!-- OPTIE 4: LIVE ACTIVITEITENLOG ZIJBANNER RECHTS (PROPORTIONEEL MET SCHERMBREEDTE) -->
+    <aside id="liveActivitySidebar" class="w-full lg:w-[clamp(245px,17.5vw,340px)] shrink-0 lg:sticky lg:top-[6.85rem] bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col max-h-[calc(100vh-7.85rem)]">
       <div class="px-3.5 py-2.5 bg-[#00424F] border-b border-[#95D600]/35 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
           <span class="relative flex h-2 w-2 shrink-0">
@@ -1456,15 +1479,51 @@
     const CALENDARS_KEY = 'sto_control_contractor_calendars_v1';
     const THEME_KEY = 'sto_control_theme';
     const MIN_DAYS = 7;
-    let ganttZoomLevel = 'hour'; // 'hour' (16px) | 'day' (8px) | 'week' (4px)
+    let ganttZoomLevel = 'hour'; // 'hour' | 'day' | 'week' | 'fit'
     let compactGanttRows = false;
-    function getGanttHourWidthPx() {
-      if (ganttZoomLevel === 'week') return 4;
-      if (ganttZoomLevel === 'day') return 8;
-      return 16;
+
+    function getAvailableGanttViewportWidth() {
+      const el = document.getElementById('ganttContainer');
+      if (el && el.clientWidth > 260) return el.clientWidth;
+      const isDesktop = window.innerWidth >= 1024;
+      const sidebarW = isDesktop ? Math.min(340, Math.max(245, window.innerWidth * 0.175)) : 0;
+      return Math.max(320, window.innerWidth - sidebarW - (isDesktop ? 64 : 24));
     }
+
+    function getGanttLeftColWidthPx() {
+      const containerW = getAvailableGanttViewportWidth();
+      if (isCompactMobileViewport()) {
+        return Math.round(Math.min(215, Math.max(162, containerW * 0.44)));
+      }
+      return Math.round(Math.min(410, Math.max(255, containerW * 0.27)));
+    }
+
+    function getGanttHourWidthPx() {
+      const containerW = getAvailableGanttViewportWidth();
+      const leftW = getGanttLeftColWidthPx();
+      const availTimelineW = Math.max(220, containerW - leftW);
+
+      if (ganttZoomLevel === 'fit' && lastCpmResult && lastCpmResult.totalAxisHours > 0) {
+        return Math.max(1.5, availTimelineW / lastCpmResult.totalAxisHours);
+      }
+      // Proportioneel aantal zichtbare uren op basis van schermbreedte:
+      // - 'hour': toont ~3 dagen (72u) op brede schermen, ~2 dagen (48u) op laptop, ~1.25 dag (30u) op mobiel
+      // - 'day': toont ~7 dagen (168u) proportioneel over de beschikbare breedte
+      // - 'week': toont ~14 dagen (336u) proportioneel over de beschikbare breedte
+      if (ganttZoomLevel === 'week') {
+        return Math.max(2.5, Math.min(8, availTimelineW / 336));
+      }
+      if (ganttZoomLevel === 'day') {
+        return Math.max(5.5, Math.min(14, availTimelineW / 168));
+      }
+      const targetVisibleHours = isCompactMobileViewport() ? 32 : 72;
+      return Math.max(10, Math.min(26, availTimelineW / targetVisibleHours));
+    }
+
     function getGanttRowHeightPx() {
-      return compactGanttRows ? 48 : 76;
+      const vwScale = Math.max(0.88, Math.min(1.12, window.innerWidth / 1536));
+      const base = compactGanttRows ? 48 : 74;
+      return Math.round(base * vwScale);
     }
     const MS_PER_HOUR = 3600 * 1000;
     const MS_PER_DAY = 24 * MS_PER_HOUR;
@@ -3313,8 +3372,8 @@
       const totalDays = cpm.totalDays;
       const viewStartDayIdx = Number.isFinite(cpm.viewStartDayIdx) ? cpm.viewStartDayIdx : 0;
       const viewStartHour = Number.isFinite(cpm.viewStartHour) ? cpm.viewStartHour : 0;
-      const timelineWidth = cpm.totalAxisHours * getGanttHourWidthPx();
-      const leftColWidth = isMobileGantt ? 188 : 384;
+      const leftColWidth = getGanttLeftColWidthPx();
+      const timelineWidth = Math.round(cpm.totalAxisHours * getGanttHourWidthPx());
 
       let daysHeaderHTML = '';
       let shiftsHeaderHTML = '';
@@ -3345,10 +3404,13 @@
         `;
         const block6 = 6 * getGanttHourWidthPx();
         const block12 = 12 * getGanttHourWidthPx();
+        const nightLbl = block6 >= 64 ? '00-06 Nacht' : (block6 >= 28 ? '00-06' : '');
+        const dayLbl = block12 >= 96 ? '06-18 Dagdienst' : (block12 >= 36 ? 'Dag' : '');
+        const lateLbl = block6 >= 64 ? '18-24 Nacht' : (block6 >= 28 ? '18-24' : '');
         shiftsHeaderHTML += `
-          <div style="width: ${block6}px" class="shrink-0 border-r border-slate-200 dark:border-slate-800 text-[10px] font-mono text-center py-1 bg-indigo-950/10 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300">00-06 Nacht</div>
-          <div style="width: ${block12}px" class="shrink-0 border-r border-slate-200 dark:border-slate-800 text-[10px] font-mono text-center py-1 bg-amber-500/10 text-amber-700 dark:text-amber-300 font-semibold">06-18 Dagdienst</div>
-          <div style="width: ${block6}px" class="shrink-0 border-r border-slate-300 dark:border-slate-700 text-[10px] font-mono text-center py-1 bg-indigo-950/10 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300">18-24 Nacht</div>
+          <div style="width: ${block6}px" class="shrink-0 border-r border-slate-200 dark:border-slate-800 text-[10px] font-mono text-center py-1 bg-indigo-950/10 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 overflow-hidden whitespace-nowrap">${nightLbl}</div>
+          <div style="width: ${block12}px" class="shrink-0 border-r border-slate-200 dark:border-slate-800 text-[10px] font-mono text-center py-1 bg-amber-500/10 text-amber-700 dark:text-amber-300 font-semibold overflow-hidden whitespace-nowrap">${dayLbl}</div>
+          <div style="width: ${block6}px" class="shrink-0 border-r border-slate-300 dark:border-slate-700 text-[10px] font-mono text-center py-1 bg-indigo-950/10 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 overflow-hidden whitespace-nowrap">${lateLbl}</div>
         `;
       }
 
@@ -6047,7 +6109,7 @@
 
     function setGanttZoomLevel(level) {
       ganttZoomLevel = level;
-      ['hour', 'day', 'week'].forEach(lv => {
+      ['hour', 'day', 'week', 'fit'].forEach(lv => {
         const b = document.getElementById('zoomBtn-' + lv);
         if (!b) return;
         if (lv === level) {
@@ -7660,7 +7722,7 @@
           mobNav.classList.add('hidden');
           mobNav.classList.remove('flex');
         }
-        if (kpiGrid) kpiGrid.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4';
+        if (kpiGrid) kpiGrid.className = 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3 xl:gap-3.5';
         if (filterDrawer) {
           filterDrawer.classList.remove('hidden');
           filterDrawer.classList.add('grid');
