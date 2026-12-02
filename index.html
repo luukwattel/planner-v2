@@ -1414,6 +1414,18 @@
             </div>
 
             <div id="projectsListContainer" class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 text-xs max-h-44 overflow-y-auto"></div>
+
+            <!-- Inklapbaar Archief voor afgeronde / gearchiveerde projecten -->
+            <div id="archivedProjectsWrapper" class="hidden pt-1">
+              <button type="button" onclick="toggleArchivedProjectsDrawer()" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-100/90 dark:bg-slate-900/80 hover:bg-slate-200/70 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700/80 text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors">
+                <span class="flex items-center gap-2">
+                  <i class="fa-solid fa-box-archive text-amber-500"></i>
+                  <span id="archivedProjectsToggleLabel">Gearchiveerde projecten (0)</span>
+                </span>
+                <i id="archivedProjectsChevron" class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
+              </button>
+              <div id="archivedProjectsListContainer" class="hidden mt-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 text-xs max-h-40 overflow-y-auto"></div>
+            </div>
           </div>
 
           <!-- Blok 2: Toegang & rechten per geselecteerd project -->
@@ -6864,27 +6876,51 @@
       return base ? `proj_${base}_${Date.now().toString(36).slice(-4)}` : `proj_${Date.now().toString(36)}`;
     }
 
-    function getAllProjectsCatalog() {
+    function getAllProjectsCatalog(includeArchived = false) {
       const catalog = {
         [DEFAULT_PROJECT_ID]: {
           id: DEFAULT_PROJECT_ID,
           name: (fbProjectsMap && fbProjectsMap[DEFAULT_PROJECT_ID]?.name) || DEFAULT_PROJECT_NAME,
+          archived: false,
           isDefault: true
         }
       };
       Object.keys(fbProjectsMap || {}).forEach(pid => {
         const item = fbProjectsMap[pid];
         if (item && item.name) {
+          const isArchived = Boolean(item.archived) && pid !== DEFAULT_PROJECT_ID;
+          if (!includeArchived && isArchived) return;
           catalog[pid] = {
             id: pid,
             name: item.name,
             createdBy: item.createdBy || '',
             createdAt: item.createdAt || 0,
+            archived: isArchived,
+            archivedAt: item.archivedAt || 0,
+            archivedBy: item.archivedBy || '',
             isDefault: pid === DEFAULT_PROJECT_ID
           };
         }
       });
       return catalog;
+    }
+
+    function getArchivedProjectsList() {
+      const archived = [];
+      Object.keys(fbProjectsMap || {}).forEach(pid => {
+        if (pid === DEFAULT_PROJECT_ID) return;
+        const item = fbProjectsMap[pid];
+        if (item && item.name && Boolean(item.archived)) {
+          archived.push({
+            id: pid,
+            name: item.name,
+            archivedAt: item.archivedAt || 0,
+            archivedBy: item.archivedBy || '',
+            createdBy: item.createdBy || ''
+          });
+        }
+      });
+      return archived.sort((a, b) => (b.archivedAt - a.archivedAt) || a.name.localeCompare(b.name, 'nl'));
     }
 
     function getUserRoleForProject(email, projectId) {
@@ -7243,15 +7279,114 @@
       }
     }
 
-    async function deleteProjectInFirebase(projectId) {
-      if (!canCurrentUserManageRoles() || !fbDb) return;
+    let archivedProjectsDrawerOpen = false;
+
+    function toggleArchivedProjectsDrawer() {
+      archivedProjectsDrawerOpen = !archivedProjectsDrawerOpen;
+      const listEl = document.getElementById('archivedProjectsListContainer');
+      const chev = document.getElementById('archivedProjectsChevron');
+      if (listEl) listEl.classList.toggle('hidden', !archivedProjectsDrawerOpen);
+      if (chev) chev.className = archivedProjectsDrawerOpen
+        ? 'fa-solid fa-chevron-up text-[10px] text-slate-400'
+        : 'fa-solid fa-chevron-down text-[10px] text-slate-400';
+    }
+
+    async function archiveProjectInFirebase(projectId) {
+      if (!canCurrentUserManageRoles() || !fbDb || !fbUser) return;
       if (projectId === DEFAULT_PROJECT_ID) {
-        showToast('Het standaard hoofdproject kan niet worden verwijderd', true);
+        showToast('Het standaard hoofdproject kan niet worden gearchiveerd', true);
         return;
       }
-      const catalog = getAllProjectsCatalog();
+      const catalog = getAllProjectsCatalog(true);
       const projName = catalog[projectId]?.name || projectId;
-      if (!confirm(`Weet je zeker dat je project "${projName}" inclusief alle bijbehorende taken en toegangsrechten wilt verwijderen?`)) {
+      if (!confirm(`Project "${projName}" archiveren?
+
+Alle taken, voortgang en rechten blijven veilig bewaard in het archief, maar het project verdwijnt uit de actieve projectlijst.`)) {
+        return;
+      }
+      try {
+        const nowTs = Date.now();
+        await fbDb.ref(`sto_projects/${projectId}`).update({
+          id: projectId,
+          name: projName,
+          archived: true,
+          archivedAt: nowTs,
+          archivedBy: fbUser.email
+        });
+
+        // Verberg dit project in de actieve projectlijst van gekoppelde collega's (rechten in sto_project_roles blijven behouden voor herstel)
+        const assignedUsers = (fbProjectRolesMap && fbProjectRolesMap[projectId]) || {};
+        for (const uKey of Object.keys(assignedUsers)) {
+          const uRec = assignedUsers[uKey];
+          if (uRec && uRec.email) {
+            await syncUserProjectIndexEntry(uRec.email, projectId, '', 'none');
+          }
+        }
+
+        if (fbProjectsMap[projectId]) {
+          fbProjectsMap[projectId].archived = true;
+          fbProjectsMap[projectId].archivedAt = nowTs;
+          fbProjectsMap[projectId].archivedBy = fbUser.email;
+        }
+
+        if (fbRoomPath === projectId) {
+          switchActiveProject(DEFAULT_PROJECT_ID);
+        }
+        fbManageRoleProjectId = fbRoomPath;
+        updateProjectSelectorUI();
+        renderRoleManagerList();
+        showToast(`Project "${projName}" verplaatst naar archief`);
+      } catch (err) {
+        console.error(err);
+        showToast('Kon project niet archiveren: ' + (err?.message || ''), true);
+      }
+    }
+
+    async function restoreArchivedProjectInFirebase(projectId) {
+      if (!canCurrentUserManageRoles() || !fbDb || !fbUser) return;
+      const catalog = getAllProjectsCatalog(true);
+      const projName = catalog[projectId]?.name || projectId;
+      try {
+        await fbDb.ref(`sto_projects/${projectId}`).update({
+          id: projectId,
+          name: projName,
+          archived: false,
+          archivedAt: null,
+          archivedBy: null,
+          restoredBy: fbUser.email,
+          restoredAt: Date.now()
+        });
+
+        // Herstel ook de persoonlijke projectindex voor alle collega's die rechten op dit project hadden
+        const assignedUsers = (fbProjectRolesMap && fbProjectRolesMap[projectId]) || {};
+        for (const uKey of Object.keys(assignedUsers)) {
+          const uRec = assignedUsers[uKey];
+          if (uRec && uRec.email && uRec.role) {
+            await syncUserProjectIndexEntry(uRec.email, projectId, projName, uRec.role);
+          }
+        }
+
+        if (fbProjectsMap[projectId]) {
+          fbProjectsMap[projectId].archived = false;
+          delete fbProjectsMap[projectId].archivedAt;
+          delete fbProjectsMap[projectId].archivedBy;
+        }
+
+        updateProjectSelectorUI();
+        renderRoleManagerList();
+        showToast(`Project "${projName}" hersteld uit het archief`);
+      } catch (err) {
+        console.error(err);
+        showToast('Kon project niet herstellen uit archief', true);
+      }
+    }
+
+    async function permanentlyDeleteArchivedProjectInFirebase(projectId) {
+      if (!canCurrentUserManageRoles() || !fbDb) return;
+      if (projectId === DEFAULT_PROJECT_ID) return;
+      const catalog = getAllProjectsCatalog(true);
+      const projName = catalog[projectId]?.name || projectId;
+      if (!confirm(`LET OP: Weet je zeker dat je het gearchiveerde project "${projName}" DEFINITIEF wilt wissen? Dit kan niet ongedaan worden gemaakt.`)) {
         return;
       }
       try {
@@ -7266,15 +7401,12 @@
         await fbDb.ref(`sto_project_roles/${projectId}`).remove();
         await fbDb.ref(`sto_rooms/${projectId}`).remove();
         localStorage.removeItem(`${STORAGE_KEY}_${projectId}`);
-        if (fbRoomPath === projectId) {
-          switchActiveProject(DEFAULT_PROJECT_ID);
-        }
-        fbManageRoleProjectId = fbRoomPath;
+        delete fbProjectsMap[projectId];
         renderRoleManagerList();
-        showToast(`Project "${projName}" verwijderd`);
+        showToast(`Gearchiveerd project "${projName}" definitief verwijderd`);
       } catch (err) {
         console.error(err);
-        showToast('Kon project niet verwijderen', true);
+        showToast('Kon gearchiveerd project niet verwijderen', true);
       }
     }
 
@@ -7317,13 +7449,13 @@
 
       section.classList.remove('hidden');
 
-      const catalog = getAllProjectsCatalog();
+      const catalog = getAllProjectsCatalog(false);
       const allProjectIds = Object.keys(catalog);
       if (!catalog[fbManageRoleProjectId]) {
         fbManageRoleProjectId = fbRoomPath && catalog[fbRoomPath] ? fbRoomPath : DEFAULT_PROJECT_ID;
       }
 
-      // 1. Render lijst van alle projecten
+      // 1. Render lijst van alle actieve projecten (met Archiveren i.p.v. direct verwijderen)
       if (projListContainer) {
         projListContainer.innerHTML = allProjectIds.map(pid => {
           const p = catalog[pid];
@@ -7341,11 +7473,51 @@
                 <button type="button" onclick="renameProjectInFirebase('${escapeHTML(pid)}')" title="Projectnaam wijzigen" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                   <i class="fa-solid fa-pen text-[11px]"></i>
                 </button>
-                ${!p.isDefault ? `<button type="button" onclick="deleteProjectInFirebase('${escapeHTML(pid)}')" title="Project verwijderen" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors"><i class="fa-solid fa-trash-can text-[11px]"></i></button>` : ''}
+                ${!p.isDefault ? `<button type="button" onclick="archiveProjectInFirebase('${escapeHTML(pid)}')" title="Project archiveren (data blijft veilig bewaard)" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-amber-700 dark:text-amber-300 bg-amber-500/10 hover:bg-amber-500/25 border border-amber-400/40 text-[11px] font-bold transition-colors"><i class="fa-solid fa-box-archive text-[10px]"></i><span>Archiveren</span></button>` : ''}
               </div>
             </div>
           `;
         }).join('');
+      }
+
+      // 1b. Render lijst van gearchiveerde projecten
+      const archivedList = getArchivedProjectsList();
+      const archWrap = document.getElementById('archivedProjectsWrapper');
+      const archLbl = document.getElementById('archivedProjectsToggleLabel');
+      const archContainer = document.getElementById('archivedProjectsListContainer');
+      if (archWrap && archLbl && archContainer) {
+        if (archivedList.length > 0) {
+          archWrap.classList.remove('hidden');
+          archLbl.textContent = `Gearchiveerde projecten (${archivedList.length})`;
+          archContainer.innerHTML = archivedList.map(ap => {
+            const archDateStr = ap.archivedAt
+              ? new Date(ap.archivedAt).toLocaleDateString('nl-NL', { day: '2-digit', month: '2-digit', year: 'numeric' })
+              : '';
+            return `
+              <div class="px-3 py-2 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/60">
+                <div class="min-w-0">
+                  <div class="font-bold text-slate-700 dark:text-slate-200 truncate flex items-center gap-1.5">
+                    <i class="fa-solid fa-box-archive text-amber-500 text-[10px] shrink-0"></i>
+                    <span>${escapeHTML(ap.name)}</span>
+                  </div>
+                  ${archDateStr ? `<div class="text-[10px] font-mono text-slate-400">Gearchiveerd op ${archDateStr}</div>` : ''}
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" onclick="restoreArchivedProjectInFirebase('${escapeHTML(ap.id)}')" title="Herstel dit project naar de actieve lijst" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition-colors">
+                    <i class="fa-solid fa-rotate-left text-[10px]"></i>
+                    <span>Herstellen</span>
+                  </button>
+                  <button type="button" onclick="permanentlyDeleteArchivedProjectInFirebase('${escapeHTML(ap.id)}')" title="Definitief verwijderen uit database" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors">
+                    <i class="fa-solid fa-trash-can text-[11px]"></i>
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        } else {
+          archWrap.classList.add('hidden');
+          archContainer.innerHTML = '';
+        }
       }
 
       // 2. Vul dropdown voor project-selectie in rechtenbeheer
@@ -7775,7 +7947,15 @@
       const prevRole = fbCurrentUserRole;
       const accessible = getAccessibleProjectsForCurrentUser();
 
-      // Als de gebruiker nog op een project staat waar hij/zij geen toegang toe heeft, schakel automatisch naar het eerste toegankelijke project (of leeg)
+      // Als het huidige project is gearchiveerd of de gebruiker er geen toegang toe heeft, schakel terug naar het standaardproject
+      if (fbUser && fbRoomPath !== DEFAULT_PROJECT_ID && fbProjectsMap && fbProjectsMap[fbRoomPath]?.archived) {
+        fbRoomPath = DEFAULT_PROJECT_ID;
+        fbManageRoleProjectId = DEFAULT_PROJECT_ID;
+        localStorage.setItem(FIREBASE_ROOM_KEY, DEFAULT_PROJECT_ID);
+        fbLastPushedHash = '';
+        loadTasks(true);
+        attachRealtimeDatabaseListener();
+      }
       if (fbUser && !isSuperAdminEmail(fbUser.email)) {
         const hasCurrentAccess = accessible.some(p => p.id === fbRoomPath);
         if (!hasCurrentAccess && accessible.length > 0) {
