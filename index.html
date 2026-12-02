@@ -700,6 +700,11 @@
             <input type="checkbox" id="selectWholeOrderCheckbox" checked onchange="toggleSelectWholeOrderMode(this.checked)" class="rounded text-indigo-600 focus:ring-indigo-500">
             <span class="font-bold">Hele order selecteren</span>
           </label>
+          <label id="chainDragTogglePill" class="inline-flex items-center gap-1.5 cursor-pointer select-none text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/45 px-2 py-1 rounded-lg border border-amber-300/80 dark:border-amber-700/70" title="Verschuif bij slepen van een taak direct alle gekoppelde vervolgtaken mee (werkt ook door Shift ingedrukt te houden tijdens het slepen)">
+            <input type="checkbox" id="chainDragCheckbox" onchange="toggleChainDragMode(this.checked)" class="rounded text-amber-600 focus:ring-amber-500">
+            <i class="fa-solid fa-link text-[10px]"></i>
+            <span class="font-bold">Keten mee-verschuiven</span>
+          </label>
         </div>
 
         <!-- Zoom (Uur / Dag / Week) + Vandaag/Nu + Compacte rijen + Contractor Capaciteit -->
@@ -933,9 +938,10 @@
             </div>
             <div>
               <label for="sapImportModeSelect" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Importmethode</label>
-              <select id="sapImportModeSelect" class="clean-select w-full h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold outline-none cursor-pointer">
-                <option value="replace" selected>Vervang huidige planning door dit bestand</option>
-                <option value="append">Voeg nieuwe orders toe aan huidige planning</option>
+              <select id="sapImportModeSelect" onchange="updateSapPreviewBox()" class="clean-select w-full h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold outline-none cursor-pointer">
+                <option value="smart_merge" selected>🔄 Slimme Re-import (nieuw meerwerk toevoegen &amp; voortgang/PTW/Rode Draad behouden)</option>
+                <option value="append">➕ Alleen nieuwe meerwerk-orders toevoegen (bestaande ongewijzigd)</option>
+                <option value="replace">⚠️ Volledig vervangen (alle bestaande voortgang &amp; wijzigingen wissen)</option>
               </select>
             </div>
           </div>
@@ -1197,6 +1203,13 @@
               <button type="button" onclick="setModalQuickProgress(100, true)" class="flex-1 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40 text-[10px] font-mono font-extrabold transition-colors">100%</button>
             </div>
           </div>
+        </div>
+
+        <div>
+          <label for="shiftNoteInput" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+            <i class="fa-solid fa-clipboard-list text-amber-500 mr-1"></i>Ploegnotitie / Knelpunt (wordt behouden bij SAP Re-import)
+          </label>
+          <input type="text" id="shiftNoteInput" maxlength="240" placeholder="Bijv. Flens gedemonteerd, wachten op pakking / LOTO vrijgegeven..." class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium focus:border-indigo-500 outline-none">
         </div>
 
         <div class="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
@@ -2077,6 +2090,10 @@
       return Number.isFinite(val) ? val : 0;
     }
 
+    function buildSapMatchKey(woNumber, actNumber) {
+      return `${normalizeOrderKey(woNumber)}::${normalizeOrderKey(actNumber)}`;
+    }
+
     function updateSapPreviewBox() {
       const box = document.getElementById('sapPreviewBox');
       const txt = document.getElementById('sapPreviewText');
@@ -2089,6 +2106,11 @@
       let withWorkHours = 0;
       let withDates = 0;
 
+      const existingKeys = new Set(tasks.map(t => buildSapMatchKey(t.woNumber, t.actNumber)));
+      let matchedExistingCount = 0;
+      let brandNewCount = 0;
+      const seenPerOrder = new Map();
+
       parsedSapCombinedRows.forEach(r => {
         if (!byOrder.has(r.orderNumber)) {
           byOrder.set(r.orderNumber, { desc: r.orderDescription, count: 0 });
@@ -2098,15 +2120,34 @@
         entry.count++;
         if (parseSapWorkHours(r.werk) > 0) withWorkHours++;
         if (Number.isFinite(parseDateToUtcMs(r.basisStart))) withDates++;
+
+        const seqIdx = (seenPerOrder.get(r.orderNumber) || 0) + 1;
+        seenPerOrder.set(r.orderNumber, seqIdx);
+        const rawAct = r.activiteit !== undefined && r.activiteit !== null ? String(r.activiteit).trim() : '';
+        const actNum = rawAct !== '' ? normalizeOrderKey(rawAct) : String(seqIdx * 10);
+        const mKey = buildSapMatchKey(r.orderNumber, actNum);
+        if (existingKeys.has(mKey)) matchedExistingCount++;
+        else brandNewCount++;
       });
 
+      const importMode = document.getElementById('sapImportModeSelect')?.value || 'smart_merge';
       const sampleOrders = Array.from(byOrder.entries()).slice(0, 3)
         .map(([ordNum, info]) => `<span class="font-mono font-bold">${escapeHTML(ordNum)}</span> (${escapeHTML((info.desc || 'Geen omschrijving').substring(0, 32))} • ${info.count} ${info.count === 1 ? 'taak' : 'taken'})`)
         .join(', ');
 
+      let modeImpactHtml = '';
+      if (importMode === 'smart_merge') {
+        modeImpactHtml = `<div class="text-emerald-700 dark:text-emerald-300 font-bold">• Slimme Re-import: <strong>${matchedExistingCount}</strong> bestaande taken behouden hun voortgang, PTW, Rode Draad &amp; ploegnotities • <strong>${brandNewCount}</strong> nieuwe meerwerktaken worden toegevoegd.</div>`;
+      } else if (importMode === 'append') {
+        modeImpactHtml = `<div class="text-sky-700 dark:text-sky-300 font-bold">• Meerwerk toevoegen: <strong>${brandNewCount}</strong> nieuwe taken worden toegevoegd; <strong>${matchedExistingCount}</strong> reeds bestaande taken blijven onaangeroerd.</div>`;
+      } else {
+        modeImpactHtml = `<div class="text-amber-700 dark:text-amber-300 font-bold">• Volledig vervangen: huidige planning (${tasks.length} taken) wordt vervangen door alle ${parsedSapCombinedRows.length} regels.</div>`;
+      }
+
       box.classList.remove('hidden');
       txt.innerHTML = `
         <div>• Gevonden in <strong>Kolom A</strong>: <strong>${byOrder.size} unieke SAP-orders</strong> verdeeld over <strong>${parsedSapCombinedRows.length} subtaken</strong> (Kolom C).</div>
+        ${modeImpactHtml}
         <div>• Urenkolom <em>Werk &gt; 0</em> ingevuld bij <strong>${withWorkHours}</strong> van ${parsedSapCombinedRows.length} taken • Startdatum herkend op <strong>${withDates}</strong> regels.</div>
         <div class="text-[11px] pt-0.5 opacity-90">• Voorbeeld: ${sampleOrders}${byOrder.size > 3 ? `, +${byOrder.size - 3} meer...` : ''}</div>
       `;
@@ -2127,6 +2168,18 @@
       const chainActs = document.getElementById('sapChainActivitiesCheckbox').checked;
       const useBasisDate = document.getElementById('sapUseBasisDateCheckbox').checked;
       const importMode = document.getElementById('sapImportModeSelect').value;
+
+      pushUndoSnapshot(`SAP Import (${importMode === 'smart_merge' ? 'Slimme Re-import' : (importMode === 'append' ? 'Meerwerk' : 'Vervang')})`);
+
+      // Maak een snelle lookup van bestaande taken op (Ordernummer + Activiteitnummer) om handmatige wijzigingen te behouden
+      const existingByKey = new Map();
+      const existingByOrderAndName = new Map();
+      tasks.forEach(t => {
+        const k = buildSapMatchKey(t.woNumber, t.actNumber);
+        if (!existingByKey.has(k)) existingByKey.set(k, t);
+        const nameKey = `${normalizeOrderKey(t.woNumber)}::${String(t.name || '').trim().toLowerCase()}`;
+        if (!existingByOrderAndName.has(nameKey)) existingByOrderAndName.set(nameKey, t);
+      });
 
       // Groepeer rijen per uniek Ordernummer uit Kolom A
       const ordersGroupMap = new Map();
@@ -2193,10 +2246,12 @@
         if (importMode === 'replace' || tasks.length === 0) {
           timelineOriginMs = minImportedDate;
         } else if (minImportedDate < timelineOriginMs) {
-          // Verschuif bestaande taken mee zodat relatieve uren kloppen op de vervroegde kalender-oorsprong
           const shiftHours = Math.round((timelineOriginMs - minImportedDate) / MS_PER_DAY) * 24;
           tasks.forEach(t => {
             t.startHour = Math.max(0, (Number(t.startHour) || 0) + shiftHours);
+            if (Number.isFinite(Number(t.originalStartHour))) {
+              t.originalStartHour = Math.max(0, Number(t.originalStartHour) + shiftHours);
+            }
           });
           timelineOriginMs = minImportedDate;
         }
@@ -2213,10 +2268,11 @@
       const importedTasks = [];
       let idxCounter = 0;
       const stamp = Date.now();
+      let preservedCount = 0;
+      let addedNewCount = 0;
 
       sortedOrderGroups.forEach(ord => {
         idxCounter++;
-        // Sorteer subtaken per order op activiteitnummer (en behoud rijvolgorde bij gelijke/ontbrekende nummers)
         ord.rows.sort((a, b) => {
           const na = Number(a.actNumber);
           const nb = Number(b.actNumber);
@@ -2232,11 +2288,11 @@
         }
 
         const upperCombined = (ord.description + ' ' + ord.rows.map(x => x.name).join(' ')).toUpperCase();
-        const ptwStatus = (upperCombined.includes('LOTO') || upperCombined.includes('VEILIGSTELLEN'))
+        const defaultPtwStatus = (upperCombined.includes('LOTO') || upperCombined.includes('VEILIGSTELLEN'))
           ? 'Wacht op LOTO/Veiligstellen'
           : 'In aanvraag';
 
-        const ptwNum = ord.gebruikersstatus
+        const defaultPtwNum = ord.gebruikersstatus
           ? `${ord.gebruikersstatus}-${ord.orderNumber}`
           : (ord.melding ? `MLD-${ord.melding}` : `WO-${ord.orderNumber}`);
 
@@ -2249,33 +2305,86 @@
             contractorCalendars[contractor] = { daysPerWeek: 5, hoursPerDay: 8, startHour: 7 };
           }
 
-          const taskId = `iw37_${stamp}_${ord.orderNumber}_${act.actNumber}_${idxCounter}_${aIdx}`;
-          importedTasks.push({
-            id: taskId,
-            woNumber: ord.orderNumber,
-            actNumber: act.actNumber,
-            orderDescription: ord.description,
-            melding: ord.melding,
-            ordersoort: ord.ordersoort,
-            revisie: ord.revisie || '26TS-002',
-            sorteerveld: ord.sorteerveld,
-            ptwNumber: ptwNum,
-            ptwStatus,
-            name: act.name,
-            tag: act.functieplaats || ord.functieplaats || 'NL01',
-            contractor,
-            startHour: cursorHour,
-            originalStartHour: cursorHour,
-            duration: act.duration,
-            predecessorId: chainActs ? prevId : '',
-            progress: 0,
-            status: 'Niet gestart',
-            isSeedDemo: false
-          });
+          const matchKey = buildSapMatchKey(ord.orderNumber, act.actNumber);
+          const nameFallbackKey = `${normalizeOrderKey(ord.orderNumber)}::${String(act.name || '').trim().toLowerCase()}`;
+          const prevTask = (importMode === 'smart_merge' || importMode === 'append')
+            ? (existingByKey.get(matchKey) || existingByOrderAndName.get(nameFallbackKey) || null)
+            : null;
 
-          if (chainActs) {
-            prevId = taskId;
-            cursorHour += act.duration;
+          const taskId = prevTask ? prevTask.id : `iw37_${stamp}_${ord.orderNumber}_${act.actNumber}_${idxCounter}_${aIdx}`;
+
+          if (prevTask) {
+            preservedCount++;
+            // Behoud bestaande voortgang %, status, PTW-status, Rode Draad pin, ploegnotitie en eventueel handmatig verschoven starttijd!
+            const wasManuallyShifted = Number.isFinite(Number(prevTask.originalStartHour)) && prevTask.startHour !== prevTask.originalStartHour;
+            const keptStart = (wasManuallyShifted || prevTask.progress > 0 || !useBasisDate)
+              ? prevTask.startHour
+              : cursorHour;
+
+            importedTasks.push({
+              ...prevTask,
+              id: taskId,
+              woNumber: ord.orderNumber,
+              actNumber: act.actNumber,
+              orderDescription: ord.description || prevTask.orderDescription || '',
+              melding: ord.melding || prevTask.melding || '',
+              ordersoort: ord.ordersoort || prevTask.ordersoort || 'ZPM1',
+              revisie: ord.revisie || prevTask.revisie || '26TS-002',
+              sorteerveld: ord.sorteerveld || prevTask.sorteerveld || '',
+              ptwNumber: prevTask.ptwNumber || defaultPtwNum,
+              ptwStatus: prevTask.ptwStatus || defaultPtwStatus,
+              name: act.name || prevTask.name,
+              tag: act.functieplaats || ord.functieplaats || prevTask.tag || 'NL01',
+              contractor: prevTask.contractor || contractor,
+              startHour: keptStart,
+              originalStartHour: Number.isFinite(Number(prevTask.originalStartHour)) ? Number(prevTask.originalStartHour) : keptStart,
+              duration: (useWorkCol && act.duration > 0) ? act.duration : (prevTask.duration || act.duration),
+              predecessorId: prevTask.predecessorId || (chainActs ? prevId : ''),
+              predecessorIds: Array.isArray(prevTask.predecessorIds) && prevTask.predecessorIds.length > 0
+                ? prevTask.predecessorIds
+                : (prevTask.predecessorId ? [prevTask.predecessorId] : (chainActs && prevId ? [prevId] : [])),
+              progress: Number(prevTask.progress) || 0,
+              status: prevTask.status || 'Niet gestart',
+              manualCritical: prevTask.manualCritical !== undefined ? prevTask.manualCritical : null,
+              shiftNote: prevTask.shiftNote || '',
+              isSeedDemo: false
+            });
+
+            if (chainActs) {
+              prevId = taskId;
+              cursorHour = Math.max(cursorHour + act.duration, keptStart + ((useWorkCol && act.duration > 0) ? act.duration : (prevTask.duration || act.duration)));
+            }
+          } else {
+            addedNewCount++;
+            importedTasks.push({
+              id: taskId,
+              woNumber: ord.orderNumber,
+              actNumber: act.actNumber,
+              orderDescription: ord.description,
+              melding: ord.melding,
+              ordersoort: ord.ordersoort,
+              revisie: ord.revisie || '26TS-002',
+              sorteerveld: ord.sorteerveld,
+              ptwNumber: defaultPtwNum,
+              ptwStatus: defaultPtwStatus,
+              name: act.name,
+              tag: act.functieplaats || ord.functieplaats || 'NL01',
+              contractor,
+              startHour: cursorHour,
+              originalStartHour: cursorHour,
+              duration: act.duration,
+              predecessorId: chainActs ? prevId : '',
+              predecessorIds: chainActs && prevId ? [prevId] : [],
+              progress: 0,
+              status: 'Niet gestart',
+              shiftNote: '',
+              isSeedDemo: false
+            });
+
+            if (chainActs) {
+              prevId = taskId;
+              cursorHour += act.duration;
+            }
           }
         });
       });
@@ -2288,24 +2397,49 @@
       selectedTaskIds.clear();
       lastSelectedRowIndex = null;
 
-      if (importMode === 'append') {
-        const importedOrderSet = new Set(sortedOrderGroups.map(g => g.orderNumber));
-        // Vervang eventuele gelijknamige orders en behoud overige bestaande orders
-        const keptExisting = tasks.filter(t => !importedOrderSet.has(t.woNumber));
-        tasks = [...keptExisting, ...importedTasks];
+      if (importMode === 'smart_merge') {
+        // Behoud ook eventuele losse handmatige orders/taken die niet in de SAP-export stonden
+        const importedTaskIds = new Set(importedTasks.map(t => t.id));
+        const untouchedExtraTasks = tasks.filter(t => !importedTaskIds.has(t.id));
+        tasks = [...untouchedExtraTasks, ...importedTasks];
+        recordProjectActivity(
+          `Slimme SAP Re-import: ${preservedCount} behouden, ${addedNewCount} nieuw`,
+          `${sortedOrderGroups.size} orders verwerkt`,
+          'import'
+        );
+      } else if (importMode === 'append') {
+        const existingIds = new Set(tasks.map(t => t.id));
+        const onlyBrandNew = importedTasks.filter(t => !existingIds.has(t.id));
+        tasks = [...tasks, ...onlyBrandNew];
+        recordProjectActivity(
+          `SAP Meerwerk toegevoegd: ${onlyBrandNew.length} nieuwe taken`,
+          `${preservedCount} bestaande ongewijzigd`,
+          'import'
+        );
       } else {
         tasks = importedTasks;
         expandedOrders.clear();
         sortedOrderGroups.slice(0, 2).forEach(g => expandedOrders.add(g.orderNumber));
+        recordProjectActivity(
+          `SAP Import: ${sortedOrderGroups.size} orders (${importedTasks.length} taken)`,
+          'Volledige planning vervangen',
+          'import'
+        );
       }
 
       saveCalendars();
       sanitizeTasksGraph();
-      recordProjectActivity(`SAP Import: ${sortedOrderGroups.size} orders (${importedTasks.length} taken)`, importMode === 'append' ? 'Toegevoegd aan planning' : 'Planning vervangen', 'import');
       saveTasks();
       closeSapImportModal();
       renderAll();
-      showToast(`${sortedOrderGroups.size} SAP-orders met ${importedTasks.length} subtaken geïmporteerd`);
+
+      if (importMode === 'smart_merge') {
+        showToast(`Slimme Re-import gereed: ${preservedCount} bestaande taken behouden & ${addedNewCount} nieuwe meerwerktaken toegevoegd`);
+      } else if (importMode === 'append') {
+        showToast(`${addedNewCount} nieuwe meerwerktaken toegevoegd (${preservedCount} bestaande behouden)`);
+      } else {
+        showToast(`${sortedOrderGroups.size} SAP-orders met ${importedTasks.length} subtaken geïmporteerd`);
+      }
     }
 
     function getTaskPredecessorIds(task) {
@@ -3576,8 +3710,8 @@
                     </div>
                     ${!isMobileGantt ? `<span class="text-[10px] font-mono font-bold shrink-0 ${task.isCritical ? 'text-red-600 dark:text-red-400' : 'text-slate-400'}">${task.slack === 0 ? '0u speling' : `+${task.slack}u`}</span>` : ''}
                   </div>
-                  <div class="${isMobileGantt ? 'text-[11px]' : 'text-xs'} font-semibold text-slate-800 dark:text-slate-200 truncate mt-0.5" title="${escapeHTML(task.name)}">
-                    ${escapeHTML(task.name)}
+                  <div class="${isMobileGantt ? 'text-[11px]' : 'text-xs'} font-semibold text-slate-800 dark:text-slate-200 truncate mt-0.5" title="${escapeHTML(task.name)}${task.shiftNote ? ' • Notitie: ' + escapeHTML(task.shiftNote) : ''}">
+                    ${task.shiftNote ? `<span title="Ploegnotitie: ${escapeHTML(task.shiftNote)}" class="text-amber-500 mr-1"><i class="fa-solid fa-comment-dots"></i></span>` : ''}${escapeHTML(task.name)}
                   </div>
                   <div class="flex items-center justify-between gap-1 mt-1">
                     ${task.shiftedToOtherDay || task.shiftHours > 0 ? (() => {
@@ -3843,18 +3977,149 @@
       }).join('');
     }
 
+    let chainDragMode = false;
+    function toggleChainDragMode(enabled) {
+      chainDragMode = Boolean(enabled);
+      const pill = document.getElementById('chainDragTogglePill');
+      if (pill) {
+        pill.classList.toggle('ring-2', chainDragMode);
+        pill.classList.toggle('ring-amber-500', chainDragMode);
+      }
+      showToast(chainDragMode
+        ? 'Keten mee-verschuiven AAN: vervolgtaken schuiven automatisch mee'
+        : 'Keten mee-verschuiven UIT (houd Shift ingedrukt om tijdelijk met keten te slepen)');
+    }
+
     let dragState = null;
 
-    function updateDragPreviewPosition(newStart) {
+    function buildDragState(taskId, clientX, barEl, shiftPressed = false) {
+      const task = tasks.find(t => t.id === taskId);
+      if (!task) return null;
+      const descendantIds = Array.from(getDescendants(taskId));
+      const initialStarts = new Map();
+      initialStarts.set(taskId, task.startHour);
+      descendantIds.forEach(did => {
+        const dTask = tasks.find(x => x.id === did);
+        if (dTask) initialStarts.set(did, dTask.startHour);
+      });
+      return {
+        taskId,
+        startX: clientX,
+        initialStartHour: task.startHour,
+        descendantIds,
+        initialStarts,
+        shiftHeldAtStart: Boolean(shiftPressed),
+        hasMoved: false,
+        barEl
+      };
+    }
+
+    function updateDragPreviewPosition(newStart, shiftKeyActive = false) {
       if (!dragState) return;
       const baseHour = (lastCpmResult && Number.isFinite(lastCpmResult.viewStartHour)) ? lastCpmResult.viewStartHour : 0;
-      dragState.barEl.style.left = `${(newStart - baseHour) * getGanttHourWidthPx()}px`;
+      const hourPx = getGanttHourWidthPx();
+      const effectiveDelta = newStart - dragState.initialStartHour;
+      const activeChain = chainDragMode || Boolean(shiftKeyActive) || dragState.shiftHeldAtStart;
+
       dragState.pendingStartHour = newStart;
+      dragState.pendingDeltaHours = effectiveDelta;
+      dragState.pendingChainActive = activeChain;
+
+      const overrides = new Map();
+      overrides.set(dragState.taskId, newStart);
+      dragState.barEl.style.left = `${(newStart - baseHour) * hourPx}px`;
+
+      // Werk visueel alle vervolgtaken in de keten real-time bij (of herstel als Shift wordt losgelaten)
+      dragState.descendantIds.forEach(did => {
+        const origStart = dragState.initialStarts.get(did);
+        if (origStart === undefined) return;
+        const targetStart = activeChain ? Math.max(baseHour, origStart + effectiveDelta) : origStart;
+        overrides.set(did, targetStart);
+        const descBar = document.querySelector(`.gantt-bar[data-task-id="${did}"]`);
+        if (descBar) {
+          descBar.style.left = `${(targetStart - baseHour) * hourPx}px`;
+          descBar.classList.toggle('ring-2', activeChain && effectiveDelta !== 0);
+          descBar.classList.toggle('ring-amber-400', activeChain && effectiveDelta !== 0);
+        }
+      });
 
       const svgEl = document.getElementById('ganttLinksSvg');
       if (svgEl && lastFilteredGanttTasks.length > 0) {
-        const overrides = new Map([[dragState.taskId, newStart]]);
         svgEl.innerHTML = buildDependencySvgContent(lastFilteredGanttTasks, overrides, baseHour);
+      }
+    }
+
+    function commitFinishedDrag() {
+      if (!dragState) return;
+      const { taskId, hasMoved, pendingStartHour, pendingDeltaHours, pendingChainActive, descendantIds, initialStarts } = dragState;
+      dragState = null;
+
+      if (!hasMoved) {
+        openTaskModal(taskId);
+        return;
+      }
+
+      if (pendingStartHour !== undefined) {
+        const task = tasks.find(t => t.id === taskId);
+        if (task && task.startHour !== pendingStartHour) {
+          const baseHour = (lastCpmResult && Number.isFinite(lastCpmResult.viewStartHour)) ? lastCpmResult.viewStartHour : 0;
+          const delta = pendingDeltaHours || (pendingStartHour - task.startHour);
+          const movedFollowers = [];
+
+          pushUndoSnapshot(
+            pendingChainActive && descendantIds.length > 0
+              ? `Verplaats keten ${task.woNumber} (+${descendantIds.length})`
+              : `Verplaats ${task.woNumber}`
+          );
+
+          task.startHour = pendingStartHour;
+
+          if (pendingChainActive && descendantIds.length > 0) {
+            descendantIds.forEach(did => {
+              const dTask = tasks.find(x => x.id === did);
+              const origDStart = initialStarts.get(did);
+              if (dTask && origDStart !== undefined) {
+                const nextDStart = Math.max(baseHour, origDStart + delta);
+                if (dTask.startHour !== nextDStart) {
+                  dTask.startHour = nextDStart;
+                  movedFollowers.push(dTask);
+                }
+              }
+            });
+          }
+
+          const fmt = formatShutdownTime(pendingStartHour);
+          const signStr = delta >= 0 ? `+${delta}u` : `${delta}u`;
+          if (movedFollowers.length > 0) {
+            recordProjectActivity(
+              `Keten ${task.woNumber}${task.actNumber ? '#' + task.actNumber : ''} verschoven (${signStr})`,
+              `${movedFollowers.length} vervolgtaak/taken meeverplaatst naar ${fmt.label}`,
+              'move'
+            );
+          } else {
+            recordProjectActivity(
+              `Taak ${task.woNumber}${task.actNumber ? '#' + task.actNumber : ''} verschoven`,
+              `Nieuwe start: ${fmt.label}`,
+              'move'
+            );
+          }
+
+          saveTasks();
+          renderAll();
+
+          if (movedFollowers.length > 0) {
+            showToast(`${task.woNumber} + ${movedFollowers.length} vervolgtaak/taken verschoven (${signStr} → ${fmt.label})`);
+          } else {
+            const node = lastCpmResult ? lastCpmResult.enrichedMap.get(taskId) : null;
+            if (node && node.hasConflict) {
+              showToast(`${task.woNumber} op ${fmt.label} (Let op: ${node.conflictHours}u overlap)`, true);
+            } else {
+              showToast(`${task.woNumber} verplaatst naar ${fmt.label}`);
+            }
+          }
+        } else {
+          renderAll();
+        }
       }
     }
 
@@ -3862,16 +4127,8 @@
       if (!canCurrentUserEdit()) return;
       if (e.button !== 0) return;
       e.stopPropagation();
-      const task = tasks.find(t => t.id === taskId);
-      if (!task) return;
-
-      dragState = {
-        taskId,
-        startX: e.clientX,
-        initialStartHour: task.startHour,
-        hasMoved: false,
-        barEl: e.currentTarget
-      };
+      dragState = buildDragState(taskId, e.clientX, e.currentTarget, e.shiftKey);
+      if (!dragState) return;
 
       window.addEventListener('mousemove', onBarDragMove);
       window.addEventListener('mouseup', onBarDragEnd);
@@ -3885,56 +4142,20 @@
       const deltaHours = Math.round(deltaX / getGanttHourWidthPx());
       const minAllowedHour = (lastCpmResult && Number.isFinite(lastCpmResult.viewStartHour)) ? lastCpmResult.viewStartHour : 0;
       const newStart = Math.max(minAllowedHour, dragState.initialStartHour + deltaHours);
-      updateDragPreviewPosition(newStart);
+      updateDragPreviewPosition(newStart, e.shiftKey);
     }
 
     function onBarDragEnd() {
       window.removeEventListener('mousemove', onBarDragMove);
       window.removeEventListener('mouseup', onBarDragEnd);
-
-      if (!dragState) return;
-      const { taskId, hasMoved, pendingStartHour } = dragState;
-      dragState = null;
-
-      if (!hasMoved) {
-        openTaskModal(taskId);
-        return;
-      }
-
-      if (pendingStartHour !== undefined) {
-        const task = tasks.find(t => t.id === taskId);
-        if (task && task.startHour !== pendingStartHour) {
-          pushUndoSnapshot(`Verplaats ${task.woNumber}`);
-          task.startHour = pendingStartHour;
-          const fmt = formatShutdownTime(pendingStartHour);
-          recordProjectActivity(`Taak ${task.woNumber}${task.actNumber ? '#' + task.actNumber : ''} verschoven`, `Nieuwe start: ${fmt.label}`, 'move');
-          saveTasks();
-          renderAll();
-          const node = lastCpmResult ? lastCpmResult.enrichedMap.get(taskId) : null;
-          if (node && node.hasConflict) {
-            showToast(`${task.woNumber} op ${fmt.label} (Let op: ${node.conflictHours}u overlap)`, true);
-          } else {
-            showToast(`${task.woNumber} verplaatst naar ${fmt.label}`);
-          }
-        } else {
-          renderAll();
-        }
-      }
+      commitFinishedDrag();
     }
 
     function startBarTouchDrag(e, taskId) {
       if (!canCurrentUserEdit()) return;
       if (e.touches.length !== 1) return;
-      const task = tasks.find(t => t.id === taskId);
-      if (!task) return;
-
-      dragState = {
-        taskId,
-        startX: e.touches[0].clientX,
-        initialStartHour: task.startHour,
-        hasMoved: false,
-        barEl: e.currentTarget
-      };
+      dragState = buildDragState(taskId, e.touches[0].clientX, e.currentTarget, false);
+      if (!dragState) return;
 
       window.addEventListener('touchmove', onBarTouchMove, { passive: false });
       window.addEventListener('touchend', onBarTouchEnd);
@@ -3949,34 +4170,13 @@
       const deltaHours = Math.round(deltaX / getGanttHourWidthPx());
       const minAllowedHour = (lastCpmResult && Number.isFinite(lastCpmResult.viewStartHour)) ? lastCpmResult.viewStartHour : 0;
       const newStart = Math.max(minAllowedHour, dragState.initialStartHour + deltaHours);
-      updateDragPreviewPosition(newStart);
+      updateDragPreviewPosition(newStart, false);
     }
 
     function onBarTouchEnd() {
       window.removeEventListener('touchmove', onBarTouchMove);
       window.removeEventListener('touchend', onBarTouchEnd);
-
-      if (!dragState) return;
-      const { taskId, hasMoved, pendingStartHour } = dragState;
-      dragState = null;
-
-      if (!hasMoved) {
-        openTaskModal(taskId);
-        return;
-      }
-
-      if (pendingStartHour !== undefined) {
-        const task = tasks.find(t => t.id === taskId);
-        if (task && task.startHour !== pendingStartHour) {
-          task.startHour = pendingStartHour;
-          saveTasks();
-          renderAll();
-          const fmt = formatShutdownTime(pendingStartHour);
-          showToast(`${task.woNumber} verplaatst naar ${fmt.label}`);
-        } else {
-          renderAll();
-        }
-      }
+      commitFinishedDrag();
     }
 
     function renderTable(cpm) {
@@ -4039,6 +4239,7 @@
 
             <td class="py-3 px-3 max-w-xs">
               <div class="font-bold text-slate-900 dark:text-white truncate" title="${escapeHTML(task.name)}">${escapeHTML(task.name)}</div>
+              ${task.shiftNote ? `<div class="text-[10px] text-amber-700 dark:text-amber-300 font-medium truncate mt-0.5" title="${escapeHTML(task.shiftNote)}"><i class="fa-solid fa-comment-dots mr-1"></i>${escapeHTML(task.shiftNote)}</div>` : ''}
               <div class="flex items-center gap-2 mt-0.5">
                 <span class="font-mono text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 truncate">${escapeHTML(task.tag)}</span>
                 ${task.orderDescription ? `<span class="text-[10px] text-slate-400 truncate">${escapeHTML(task.orderDescription)}</span>` : ''}
@@ -4205,9 +4406,11 @@
       const taskIdx = tasks.findIndex(t => t.id === taskId);
       if (taskIdx === -1) return false;
       try {
+        const tObj = tasks[taskIdx];
         await fbDbRef.child(`tasks/${taskIdx}`).update({
           progress: progressPct,
-          status: statusStr
+          status: statusStr,
+          shiftNote: (tObj && tObj.shiftNote) ? tObj.shiftNote : ''
         });
         await fbDbRef.update({
           activityLog: JSON.parse(JSON.stringify(activityLog.slice(0, 50))),
@@ -4545,6 +4748,8 @@
         document.getElementById('durationHours').value = t.duration;
         document.getElementById('execStatus').value = t.status;
         document.getElementById('progressPct').value = t.progress;
+        const noteEl = document.getElementById('shiftNoteInput');
+        if (noteEl) noteEl.value = t.shiftNote || '';
         document.getElementById('progressLabel').textContent = `${t.progress}%`;
         document.getElementById('manualCriticalSelect').value =
           t.manualCritical === true ? 'TRUE' : (t.manualCritical === false ? 'FALSE' : 'AUTO');
@@ -4572,6 +4777,8 @@
         document.getElementById('startDateInput').value = defaultStartParts.dateISO;
         document.getElementById('startHourOfDay').value = '6';
         document.getElementById('progressLabel').textContent = '0%';
+        const noteElNew = document.getElementById('shiftNoteInput');
+        if (noteElNew) noteElNew.value = '';
         document.getElementById('manualCriticalSelect').value = 'AUTO';
         document.getElementById('modalContractorCalHint').textContent = '';
         document.getElementById('modalOriginalDateBar')?.classList.add('hidden');
@@ -4619,8 +4826,10 @@
         if (!existingTask) return;
         const nextStatus = document.getElementById('execStatus').value;
         const nextPct = Number(document.getElementById('progressPct').value);
+        const nextNote = (document.getElementById('shiftNoteInput')?.value || '').trim().slice(0, 240);
         existingTask.status = nextStatus;
         existingTask.progress = nextPct;
+        existingTask.shiftNote = nextNote;
         recordProjectActivity(
           `Voortgang ${existingTask.woNumber}${existingTask.actNumber ? '#' + existingTask.actNumber : ''} → ${nextPct}% (${nextStatus})`,
           existingTask.name,
@@ -4677,6 +4886,7 @@
         duration: Math.max(1, Math.round(Number(document.getElementById('durationHours').value) || 1)),
         status: document.getElementById('execStatus').value,
         progress: Number(document.getElementById('progressPct').value),
+        shiftNote: (document.getElementById('shiftNoteInput')?.value || '').trim().slice(0, 240),
         manualCritical: (function() {
           const v = document.getElementById('manualCriticalSelect').value;
           if (v === 'TRUE') return true;
