@@ -6486,12 +6486,12 @@
 
       let roBanner = document.getElementById('readOnlyModeBanner');
       if (!roBanner) {
-        const mainEl = document.querySelector('main');
-        if (mainEl) {
+        const targetContainer = document.getElementById('plannerMainColumn') || document.querySelector('main');
+        if (targetContainer) {
           roBanner = document.createElement('section');
           roBanner.id = 'readOnlyModeBanner';
           roBanner.className = 'hidden bg-sky-50 dark:bg-sky-950/50 border border-sky-300 dark:border-sky-800/70 rounded-2xl px-4 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs';
-          mainEl.insertBefore(roBanner, mainEl.firstChild);
+          targetContainer.insertBefore(roBanner, targetContainer.firstChild);
         }
       }
       if (roBanner) {
