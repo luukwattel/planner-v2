@@ -4414,21 +4414,27 @@
     }
 
     async function pushSingleTaskProgressToFirebase(taskId, progressPct, statusStr) {
-      if (!fbDbRef || !fbUser || !canCurrentUserReportProgress()) return false;
+      if (!fbDb || !fbUser || !fbRoomPath || !canCurrentUserReportProgress()) return false;
+      const roomRef = fbDbRef || fbDb.ref(`sto_rooms/${fbRoomPath}`);
       const taskIdx = tasks.findIndex(t => t.id === taskId);
       if (taskIdx === -1) return false;
       try {
         const tObj = tasks[taskIdx];
-        await fbDbRef.child(`tasks/${taskIdx}`).update({
+        // Schrijf progress en status atomair weg (toegestaan voor rol 'progress')
+        await roomRef.child(`tasks/${taskIdx}`).update({
           progress: progressPct,
-          status: statusStr,
-          shiftNote: (tObj && tObj.shiftNote) ? tObj.shiftNote : ''
+          status: statusStr
         });
-        await fbDbRef.update({
+        // Ploegnotitie en activiteitenlog apart wegschrijven zodat een strengere Firebase Rule dit nooit blokkeert
+        if (tObj && typeof tObj.shiftNote === 'string') {
+          await roomRef.child(`tasks/${taskIdx}/shiftNote`).set(tObj.shiftNote).catch(() => {});
+        }
+        await roomRef.update({
           activityLog: JSON.parse(JSON.stringify(activityLog.slice(0, 50))),
           updatedAt: Date.now(),
           updatedBy: fbUser.email || fbUser.uid
-        });
+        }).catch(() => {});
+
         fbLastPushedHash = computeStateSyncHash({
           originMs: timelineOriginMs,
           tasks,
@@ -4438,7 +4444,8 @@
         hasPendingCloudWrite = false;
         return true;
       } catch (err) {
-        console.warn('Granulaire voortgangs-sync teruggevallen op volledige sync:', err);
+        console.error('Fout bij opslaan voortgang in Firebase:', err);
+        showToast('Kon voortgang niet opslaan in Firebase — controleer of je toegang op dit project actief is', true);
         return false;
       }
     }
@@ -4460,7 +4467,7 @@
       saveTasks(true);
       renderAll();
       pushSingleTaskProgressToFirebase(task.id, task.progress, task.status).then(ok => {
-        if (!ok) scheduleCloudSyncPush();
+        if (!ok && canCurrentUserEdit()) scheduleCloudSyncPush();
       });
     }
 
@@ -4851,7 +4858,7 @@
         closeTaskModal();
         renderAll();
         pushSingleTaskProgressToFirebase(existingTask.id, existingTask.progress, existingTask.status).then(ok => {
-          if (!ok) scheduleCloudSyncPush();
+          if (!ok && canCurrentUserEdit()) scheduleCloudSyncPush();
         });
         showToast(`Voortgang van ${existingTask.woNumber} bijgewerkt naar ${nextPct}%`);
         return;
@@ -7986,6 +7993,23 @@ Alle taken en voortgang blijven veilig bewaard voor jou als eigenaar, maar alle 
       if (!fbDbRef || !fbUser) return;
       if (!canCurrentUserReportProgress()) {
         if (manualTrigger) showToast('Alleen-lezen modus: je kunt niet naar de cloud schrijven', true);
+        return;
+      }
+      if (!canCurrentUserEdit()) {
+        // Gebruiker met rol 'Voortgang melden' mag geen volledig project overschrijven (.set), alleen voortgang bijwerken
+        try {
+          for (let i = 0; i < tasks.length; i++) {
+            await fbDbRef.child(`tasks/${i}`).update({
+              progress: Number(tasks[i].progress) || 0,
+              status: tasks[i].status || 'Niet gestart'
+            });
+          }
+          hasPendingCloudWrite = false;
+          if (manualTrigger) showToast('Voortgang gesynchroniseerd met cloud');
+        } catch (err) {
+          console.error('Firebase voortgang-sync fout:', err);
+          showToast('Geen schrijfrechten in Firebase — controleer je gebruikersrol of Database Rules', true);
+        }
         return;
       }
       const stateToSend = {
