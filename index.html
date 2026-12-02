@@ -6926,9 +6926,11 @@
     function getUserRoleForProject(email, projectId) {
       if (!email) return 'none';
       if (isSuperAdminEmail(email)) return 'admin';
+      if (fbProjectsMap && fbProjectsMap[projectId]?.archived) return 'none';
       const key = emailToFirebaseKey(email);
       const projUsers = fbProjectRolesMap && fbProjectRolesMap[projectId];
       if (projUsers && projUsers[key] && projUsers[key].role) {
+        if (projUsers[key].archived === true) return 'none';
         const r = projUsers[key].role;
         return (r === 'admin' || r === 'editor' || r === 'progress' || r === 'viewer') ? r : 'none';
       }
@@ -7314,11 +7316,15 @@ Alle taken, voortgang en rechten blijven veilig bewaard in het archief, maar het
           archivedBy: fbUser.email
         });
 
-        // Verberg dit project in de actieve projectlijst van gekoppelde collega's (rechten in sto_project_roles blijven behouden voor herstel)
+        // Verberg dit project in de actieve projectlijst én markeer hun projectrol als gearchiveerd (rechten blijven behouden voor herstel)
         const assignedUsers = (fbProjectRolesMap && fbProjectRolesMap[projectId]) || {};
         for (const uKey of Object.keys(assignedUsers)) {
           const uRec = assignedUsers[uKey];
           if (uRec && uRec.email) {
+            await fbDb.ref(`sto_project_roles/${projectId}/${uKey}`).update({
+              archived: true,
+              archivedAt: nowTs
+            });
             await syncUserProjectIndexEntry(uRec.email, projectId, '', 'none');
           }
         }
@@ -7357,11 +7363,15 @@ Alle taken, voortgang en rechten blijven veilig bewaard in het archief, maar het
           restoredAt: Date.now()
         });
 
-        // Herstel ook de persoonlijke projectindex voor alle collega's die rechten op dit project hadden
+        // Herstel ook de actieve projectrol en persoonlijke projectindex voor alle collega's die rechten op dit project hadden
         const assignedUsers = (fbProjectRolesMap && fbProjectRolesMap[projectId]) || {};
         for (const uKey of Object.keys(assignedUsers)) {
           const uRec = assignedUsers[uKey];
           if (uRec && uRec.email && uRec.role) {
+            await fbDb.ref(`sto_project_roles/${projectId}/${uKey}`).update({
+              archived: null,
+              archivedAt: null
+            });
             await syncUserProjectIndexEntry(uRec.email, projectId, projName, uRec.role);
           }
         }
@@ -7947,24 +7957,35 @@ Alle taken, voortgang en rechten blijven veilig bewaard in het archief, maar het
       const prevRole = fbCurrentUserRole;
       const accessible = getAccessibleProjectsForCurrentUser();
 
-      // Als het huidige project is gearchiveerd of de gebruiker er geen toegang toe heeft, schakel terug naar het standaardproject
-      if (fbUser && fbRoomPath !== DEFAULT_PROJECT_ID && fbProjectsMap && fbProjectsMap[fbRoomPath]?.archived) {
-        fbRoomPath = DEFAULT_PROJECT_ID;
-        fbManageRoleProjectId = DEFAULT_PROJECT_ID;
-        localStorage.setItem(FIREBASE_ROOM_KEY, DEFAULT_PROJECT_ID);
+      // Als het huidige project is gearchiveerd of de gebruiker er geen toegang toe heeft, schakel direct over naar een actief project (of leeg het scherm)
+      if (fbUser && fbRoomPath && fbRoomPath !== DEFAULT_PROJECT_ID && fbProjectsMap && fbProjectsMap[fbRoomPath]?.archived) {
+        const fallbackProj = accessible[0]?.id || DEFAULT_PROJECT_ID;
+        fbRoomPath = fallbackProj;
+        fbManageRoleProjectId = fallbackProj;
+        localStorage.setItem(FIREBASE_ROOM_KEY, fallbackProj);
         fbLastPushedHash = '';
-        loadTasks(true);
+        loadTasks(fallbackProj === DEFAULT_PROJECT_ID);
         attachRealtimeDatabaseListener();
       }
       if (fbUser && !isSuperAdminEmail(fbUser.email)) {
         const hasCurrentAccess = accessible.some(p => p.id === fbRoomPath);
-        if (!hasCurrentAccess && accessible.length > 0) {
-          fbRoomPath = accessible[0].id;
-          fbManageRoleProjectId = fbRoomPath;
-          localStorage.setItem(FIREBASE_ROOM_KEY, fbRoomPath);
-          fbLastPushedHash = '';
-          loadTasks(fbRoomPath === DEFAULT_PROJECT_ID);
-          attachRealtimeDatabaseListener();
+        if (!hasCurrentAccess) {
+          if (accessible.length > 0) {
+            fbRoomPath = accessible[0].id;
+            fbManageRoleProjectId = fbRoomPath;
+            localStorage.setItem(FIREBASE_ROOM_KEY, fbRoomPath);
+            fbLastPushedHash = '';
+            loadTasks(fbRoomPath === DEFAULT_PROJECT_ID);
+            attachRealtimeDatabaseListener();
+          } else {
+            if (fbDbRef) {
+              fbDbRef.off();
+              fbDbRef = null;
+            }
+            fbRoomPath = '';
+            tasks = [];
+            activityLog = [];
+          }
         }
       }
 
@@ -8105,16 +8126,17 @@ Alle taken, voortgang en rechten blijven veilig bewaard in het archief, maar het
         fbProjectRolesMap = {};
         fbLegacyRolesMap = {};
 
-        // Lees eigen persoonlijke projectenlijst (sto_user_projects/<myKey>) zodat alle toegewezen projecten zichtbaar zijn
+        // Lees eigen persoonlijke projectenlijst (sto_user_projects/<myKey>) zodat alle actieve toegewezen projecten zichtbaar zijn
         const myUserProjectsRef = fbDb.ref(`sto_user_projects/${myKey}`);
         myUserProjectsRef.on('value', (snap) => {
           const userProjs = snap.val() || {};
           Object.keys(userProjs).forEach(pid => {
             const entry = userProjs[pid];
-            if (!entry || !entry.role) return;
+            if (!entry || !entry.role || entry.archived === true) return;
             fbProjectsMap[pid] = {
               id: pid,
-              name: entry.name || pid
+              name: entry.name || pid,
+              archived: false
             };
             if (!fbProjectRolesMap[pid]) fbProjectRolesMap[pid] = {};
             fbProjectRolesMap[pid][myKey] = {
@@ -8122,11 +8144,16 @@ Alle taken, voortgang en rechten blijven veilig bewaard in het archief, maar het
               role: entry.role
             };
           });
-          // Verwijder projecten die niet meer in userProjs staan (behalve default indien via legacy sto_roles)
+          // Verwijder projecten die gearchiveerd of ingetrokken zijn (niet meer in actieve userProjs)
           Object.keys(fbProjectsMap).forEach(pid => {
-            if (!userProjs[pid]) {
+            if (!userProjs[pid] || userProjs[pid].archived === true) {
               delete fbProjectsMap[pid];
               if (fbProjectRolesMap[pid]) delete fbProjectRolesMap[pid][myKey];
+            }
+          });
+          Object.keys(fbProjectRolesMap).forEach(pid => {
+            if (pid !== DEFAULT_PROJECT_ID && (!userProjs[pid] || userProjs[pid].archived === true)) {
+              delete fbProjectRolesMap[pid];
             }
           });
           handleProjectsOrRolesUpdated();
@@ -8140,7 +8167,7 @@ Alle taken, voortgang en rechten blijven veilig bewaard in het archief, maar het
         myDefaultProjRoleRef.on('value', (snap) => {
           const val = snap.val();
           if (!fbProjectRolesMap[DEFAULT_PROJECT_ID]) fbProjectRolesMap[DEFAULT_PROJECT_ID] = {};
-          if (val) fbProjectRolesMap[DEFAULT_PROJECT_ID][myKey] = val;
+          if (val && val.archived !== true) fbProjectRolesMap[DEFAULT_PROJECT_ID][myKey] = val;
           else delete fbProjectRolesMap[DEFAULT_PROJECT_ID][myKey];
           handleProjectsOrRolesUpdated();
         }, () => {
@@ -8151,7 +8178,7 @@ Alle taken, voortgang en rechten blijven veilig bewaard in het archief, maar het
         const myLegacyRoleRef = fbDb.ref(`sto_roles/${myKey}`);
         myLegacyRoleRef.on('value', (snap) => {
           const val = snap.val();
-          if (val) fbLegacyRolesMap[myKey] = val;
+          if (val && val.archived !== true) fbLegacyRolesMap[myKey] = val;
           else delete fbLegacyRolesMap[myKey];
           handleProjectsOrRolesUpdated();
         }, () => {
@@ -8166,18 +8193,22 @@ Alle taken, voortgang en rechten blijven veilig bewaard in het archief, maar het
           myTargetRoleRef.on('value', (snap) => {
             const val = snap.val();
             if (!fbProjectRolesMap[targetPid]) fbProjectRolesMap[targetPid] = {};
-            if (val) {
+            if (val && val.archived !== true) {
               fbProjectRolesMap[targetPid][myKey] = val;
-              // Haal alleen de metadata op van dit specifieke project waartoe de gebruiker toegang heeft
               const projMetaRef = fbDb.ref(`sto_projects/${targetPid}`);
               projMetaRef.once('value').then(pSnap => {
-                if (pSnap.val()) {
-                  fbProjectsMap[targetPid] = pSnap.val();
-                  handleProjectsOrRolesUpdated();
+                const pVal = pSnap.val();
+                if (pVal && pVal.archived !== true) {
+                  fbProjectsMap[targetPid] = pVal;
+                } else if (pVal && pVal.archived === true) {
+                  delete fbProjectsMap[targetPid];
+                  delete fbProjectRolesMap[targetPid];
                 }
+                handleProjectsOrRolesUpdated();
               }).catch(() => {});
             } else {
-              delete fbProjectRolesMap[targetPid][myKey];
+              delete fbProjectRolesMap[targetPid];
+              delete fbProjectsMap[targetPid];
             }
             handleProjectsOrRolesUpdated();
           }, () => {
