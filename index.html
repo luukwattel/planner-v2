@@ -7293,6 +7293,38 @@
         : 'fa-solid fa-chevron-down text-[10px] text-slate-400';
     }
 
+    async function enforceArchivedProjectLockdown(projectId) {
+      if (!fbDb || !fbUser || !projectId || projectId === DEFAULT_PROJECT_ID) return;
+      const projObj = fbProjectsMap && fbProjectsMap[projectId];
+      if (!projObj || !projObj.archived) return;
+
+      const assignedUsers = (fbProjectRolesMap && fbProjectRolesMap[projectId]) || {};
+      const existingArchiveBackup = projObj.archivedRoles || {};
+      const mergedBackup = { ...existingArchiveBackup };
+
+      for (const uKey of Object.keys(assignedUsers)) {
+        const uRec = assignedUsers[uKey];
+        if (uRec && uRec.email && !isSuperAdminEmail(uRec.email)) {
+          mergedBackup[uKey] = {
+            email: String(uRec.email).trim().toLowerCase(),
+            role: uRec.role || 'viewer'
+          };
+          await syncUserProjectIndexEntry(uRec.email, projectId, '', 'none').catch(() => {});
+        }
+      }
+
+      if (Object.keys(mergedBackup).length > 0) {
+        await fbDb.ref(`sto_projects/${projectId}/archivedRoles`).set(mergedBackup).catch(() => {});
+        projObj.archivedRoles = mergedBackup;
+      }
+
+      // Verwijder sto_project_roles/<projectId> volledig zodat NIEMAND behalve de eigenaar nog lees/schrijfrechten heeft
+      if (fbProjectRolesMap && fbProjectRolesMap[projectId]) {
+        await fbDb.ref(`sto_project_roles/${projectId}`).remove().catch(() => {});
+        delete fbProjectRolesMap[projectId];
+      }
+    }
+
     async function archiveProjectInFirebase(projectId) {
       if (!canCurrentUserManageRoles() || !fbDb || !fbUser) return;
       if (projectId === DEFAULT_PROJECT_ID) {
@@ -7303,37 +7335,44 @@
       const projName = catalog[projectId]?.name || projectId;
       if (!confirm(`Project "${projName}" archiveren?
 
-Alle taken, voortgang en rechten blijven veilig bewaard in het archief, maar het project verdwijnt uit de actieve projectlijst.`)) {
+Alle taken en voortgang blijven veilig bewaard voor jou als eigenaar, maar alle andere gebruikers verliezen direct toegang tot dit project.`)) {
         return;
       }
       try {
         const nowTs = Date.now();
+        const assignedUsers = (fbProjectRolesMap && fbProjectRolesMap[projectId]) || {};
+        const archivedRolesBackup = {};
+
+        for (const uKey of Object.keys(assignedUsers)) {
+          const uRec = assignedUsers[uKey];
+          if (uRec && uRec.email && !isSuperAdminEmail(uRec.email)) {
+            archivedRolesBackup[uKey] = {
+              email: String(uRec.email).trim().toLowerCase(),
+              role: uRec.role || 'viewer'
+            };
+            await syncUserProjectIndexEntry(uRec.email, projectId, '', 'none');
+          }
+        }
+
+        // Bewaar projectmetadata + rollen-backup uitsluitend in sto_projects (alleen leesbaar voor eigenaar)
         await fbDb.ref(`sto_projects/${projectId}`).update({
           id: projectId,
           name: projName,
           archived: true,
           archivedAt: nowTs,
-          archivedBy: fbUser.email
+          archivedBy: fbUser.email,
+          archivedRoles: Object.keys(archivedRolesBackup).length > 0 ? archivedRolesBackup : null
         });
 
-        // Verberg dit project in de actieve projectlijst én markeer hun projectrol als gearchiveerd (rechten blijven behouden voor herstel)
-        const assignedUsers = (fbProjectRolesMap && fbProjectRolesMap[projectId]) || {};
-        for (const uKey of Object.keys(assignedUsers)) {
-          const uRec = assignedUsers[uKey];
-          if (uRec && uRec.email) {
-            await fbDb.ref(`sto_project_roles/${projectId}/${uKey}`).update({
-              archived: true,
-              archivedAt: nowTs
-            });
-            await syncUserProjectIndexEntry(uRec.email, projectId, '', 'none');
-          }
-        }
+        // Verwijder alle actieve toegangsrecords in sto_project_roles zodat niemand behalve eigenaar meer toegang heeft
+        await fbDb.ref(`sto_project_roles/${projectId}`).remove();
 
-        if (fbProjectsMap[projectId]) {
-          fbProjectsMap[projectId].archived = true;
-          fbProjectsMap[projectId].archivedAt = nowTs;
-          fbProjectsMap[projectId].archivedBy = fbUser.email;
-        }
+        if (!fbProjectsMap[projectId]) fbProjectsMap[projectId] = { id: projectId, name: projName };
+        fbProjectsMap[projectId].archived = true;
+        fbProjectsMap[projectId].archivedAt = nowTs;
+        fbProjectsMap[projectId].archivedBy = fbUser.email;
+        fbProjectsMap[projectId].archivedRoles = archivedRolesBackup;
+        delete fbProjectRolesMap[projectId];
 
         if (fbRoomPath === projectId) {
           switchActiveProject(DEFAULT_PROJECT_ID);
@@ -7341,7 +7380,7 @@ Alle taken, voortgang en rechten blijven veilig bewaard in het archief, maar het
         fbManageRoleProjectId = fbRoomPath;
         updateProjectSelectorUI();
         renderRoleManagerList();
-        showToast(`Project "${projName}" verplaatst naar archief`);
+        showToast(`Project "${projName}" gearchiveerd — alleen jij hebt nu nog toegang`);
       } catch (err) {
         console.error(err);
         showToast('Kon project niet archiveren: ' + (err?.message || ''), true);
@@ -7352,27 +7391,46 @@ Alle taken, voortgang en rechten blijven veilig bewaard in het archief, maar het
       if (!canCurrentUserManageRoles() || !fbDb || !fbUser) return;
       const catalog = getAllProjectsCatalog(true);
       const projName = catalog[projectId]?.name || projectId;
+      const cleanOwnerEmail = String(fbUser.email || '').trim().toLowerCase();
+      const ownerKey = emailToFirebaseKey(cleanOwnerEmail);
+      const nowTs = Date.now();
       try {
+        const backupSnap = await fbDb.ref(`sto_projects/${projectId}/archivedRoles`).once('value');
+        const backupRoles = backupSnap.val() || (fbProjectsMap[projectId]?.archivedRoles) || {};
+
         await fbDb.ref(`sto_projects/${projectId}`).update({
           id: projectId,
           name: projName,
           archived: false,
           archivedAt: null,
           archivedBy: null,
+          archivedRoles: null,
           restoredBy: fbUser.email,
-          restoredAt: Date.now()
+          restoredAt: nowTs
         });
 
-        // Herstel ook de actieve projectrol en persoonlijke projectindex voor alle collega's die rechten op dit project hadden
-        const assignedUsers = (fbProjectRolesMap && fbProjectRolesMap[projectId]) || {};
-        for (const uKey of Object.keys(assignedUsers)) {
-          const uRec = assignedUsers[uKey];
-          if (uRec && uRec.email && uRec.role) {
-            await fbDb.ref(`sto_project_roles/${projectId}/${uKey}`).update({
-              archived: null,
-              archivedAt: null
+        // Herstel eigenaar + eventuele eerder gekoppelde collega's
+        await fbDb.ref(`sto_project_roles/${projectId}/${ownerKey}`).set({
+          email: cleanOwnerEmail,
+          role: 'admin',
+          updatedBy: cleanOwnerEmail,
+          updatedAt: nowTs
+        });
+        if (!fbProjectRolesMap[projectId]) fbProjectRolesMap[projectId] = {};
+        fbProjectRolesMap[projectId][ownerKey] = { email: cleanOwnerEmail, role: 'admin' };
+
+        for (const uKey of Object.keys(backupRoles)) {
+          const uRec = backupRoles[uKey];
+          if (uRec && uRec.email && uRec.role && !isSuperAdminEmail(uRec.email)) {
+            const normRole = uRec.role === 'editor' ? 'editor' : (uRec.role === 'progress' ? 'progress' : 'viewer');
+            await fbDb.ref(`sto_project_roles/${projectId}/${uKey}`).set({
+              email: String(uRec.email).trim().toLowerCase(),
+              role: normRole,
+              updatedBy: cleanOwnerEmail,
+              updatedAt: nowTs
             });
-            await syncUserProjectIndexEntry(uRec.email, projectId, projName, uRec.role);
+            fbProjectRolesMap[projectId][uKey] = { email: uRec.email, role: normRole };
+            await syncUserProjectIndexEntry(uRec.email, projectId, projName, normRole);
           }
         }
 
@@ -7380,6 +7438,7 @@ Alle taken, voortgang en rechten blijven veilig bewaard in het archief, maar het
           fbProjectsMap[projectId].archived = false;
           delete fbProjectsMap[projectId].archivedAt;
           delete fbProjectsMap[projectId].archivedBy;
+          delete fbProjectsMap[projectId].archivedRoles;
         }
 
         updateProjectSelectorUI();
@@ -7982,9 +8041,11 @@ Alle taken, voortgang en rechten blijven veilig bewaard in het archief, maar het
               fbDbRef.off();
               fbDbRef = null;
             }
+            try { localStorage.removeItem(FIREBASE_ROOM_KEY); } catch (_) {}
             fbRoomPath = '';
             tasks = [];
             activityLog = [];
+            renderAll();
           }
         }
       }
@@ -8074,8 +8135,12 @@ Alle taken, voortgang en rechten blijven veilig bewaard in het archief, maar het
         fbProjectsRef = fbDb.ref('sto_projects');
         fbProjectsRef.on('value', (snap) => {
           fbProjectsMap = snap.val() || {};
-          // Zorg dat eigenaar op elk project ook expliciet in sto_project_roles staat geregistreerd
           Object.keys(fbProjectsMap).forEach(pid => {
+            if (fbProjectsMap[pid]?.archived) {
+              // Zorg dat gearchiveerde projecten ook op database-niveau geen openstaande rechten voor anderen hebben
+              enforceArchivedProjectLockdown(pid);
+              return;
+            }
             if (!fbProjectRolesMap[pid] || !fbProjectRolesMap[pid][ownerKey]) {
               fbDb.ref(`sto_project_roles/${pid}/${ownerKey}`).set({
                 email: cleanOwnerEmail,
@@ -8094,14 +8159,18 @@ Alle taken, voortgang en rechten blijven veilig bewaard in het archief, maar het
         fbProjectRolesRef = fbDb.ref('sto_project_roles');
         fbProjectRolesRef.on('value', (snap) => {
           fbProjectRolesMap = snap.val() || {};
-          // Synchroniseer bestaande rechten ook naar de persoonlijke projectindex sto_user_projects
-          const catalogNow = getAllProjectsCatalog();
+          // Synchroniseer uitsluitend ACTIEVE projectrechten naar de persoonlijke projectindex sto_user_projects
+          const catalogNow = getAllProjectsCatalog(false);
           Object.keys(fbProjectRolesMap).forEach(pid => {
+            if (fbProjectsMap[pid]?.archived) {
+              enforceArchivedProjectLockdown(pid);
+              return;
+            }
             const usersObj = fbProjectRolesMap[pid] || {};
             const pTitle = catalogNow[pid]?.name || pid;
             Object.keys(usersObj).forEach(uKey => {
               const rec = usersObj[uKey];
-              if (rec && rec.email && !isSuperAdminEmail(rec.email)) {
+              if (rec && rec.email && !rec.archived && !isSuperAdminEmail(rec.email)) {
                 syncUserProjectIndexEntry(rec.email, pid, pTitle, rec.role).catch(() => {});
               }
             });
@@ -8186,32 +8255,24 @@ Alle taken, voortgang en rechten blijven veilig bewaard in het archief, maar het
         });
         fbUserRowListeners.push(myLegacyRoleRef);
 
-        // Als de gebruiker via een specifieke project-room binnenkomt, controleer ook daarvan zijn/haar eigen rij
+        // Controleer ook real-time of het momenteel geopende project nog actief is in sto_project_roles
         if (fbRoomPath && fbRoomPath !== DEFAULT_PROJECT_ID) {
           const targetPid = fbRoomPath;
           const myTargetRoleRef = fbDb.ref(`sto_project_roles/${targetPid}/${myKey}`);
           myTargetRoleRef.on('value', (snap) => {
             const val = snap.val();
-            if (!fbProjectRolesMap[targetPid]) fbProjectRolesMap[targetPid] = {};
-            if (val && val.archived !== true) {
-              fbProjectRolesMap[targetPid][myKey] = val;
-              const projMetaRef = fbDb.ref(`sto_projects/${targetPid}`);
-              projMetaRef.once('value').then(pSnap => {
-                const pVal = pSnap.val();
-                if (pVal && pVal.archived !== true) {
-                  fbProjectsMap[targetPid] = pVal;
-                } else if (pVal && pVal.archived === true) {
-                  delete fbProjectsMap[targetPid];
-                  delete fbProjectRolesMap[targetPid];
-                }
-                handleProjectsOrRolesUpdated();
-              }).catch(() => {});
-            } else {
+            if (!val || val.archived === true) {
+              // Project is gearchiveerd of toegang ingetrokken -> direct verwijderen en overschakelen
               delete fbProjectRolesMap[targetPid];
               delete fbProjectsMap[targetPid];
+              if (localStorage.getItem(FIREBASE_ROOM_KEY) === targetPid) {
+                localStorage.removeItem(FIREBASE_ROOM_KEY);
+              }
+              handleProjectsOrRolesUpdated();
             }
-            handleProjectsOrRolesUpdated();
           }, () => {
+            delete fbProjectRolesMap[targetPid];
+            delete fbProjectsMap[targetPid];
             handleProjectsOrRolesUpdated();
           });
           fbUserRowListeners.push(myTargetRoleRef);
