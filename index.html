@@ -1368,6 +1368,7 @@
               <input type="email" id="newRoleEmailInput" placeholder="collega@prezero.com" class="flex-1 min-w-[200px] h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium outline-none focus:border-indigo-500">
               <select id="newRoleLevelSelect" class="clean-select h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold outline-none cursor-pointer">
                 <option value="viewer">👁️ Alleen kijken</option>
+                <option value="progress">📊 Voortgang melden</option>
                 <option value="editor">✏️ Mag bewerken</option>
               </select>
               <button type="button" onclick="assignUserRoleFromModal()" class="h-9 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition-colors">
@@ -3960,9 +3961,9 @@
             <td class="py-3 px-3 whitespace-nowrap">
               <div class="flex items-center gap-2">
                 <input type="range" min="0" max="100" step="10" value="${task.progress}"
-                       ${!canCurrentUserEdit() ? 'disabled' : ''}
+                       ${!canCurrentUserReportProgress() ? 'disabled' : ''}
                        onchange="quickUpdateProgress('${task.id}', this.value)"
-                       class="w-20 accent-indigo-600 ${!canCurrentUserEdit() ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}">
+                       class="w-20 accent-indigo-600 ${!canCurrentUserReportProgress() ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}">
                 <span class="font-mono font-bold text-[11px] w-9 text-right">${task.progress}%</span>
               </div>
               <div class="text-[10px] font-semibold mt-0.5 ${task.status === 'Vertraagd' ? 'text-red-500' : task.status === 'Gereed' ? 'text-emerald-500' : 'text-slate-400'}">
@@ -4073,7 +4074,7 @@
     }
 
     function quickUpdateProgress(id, newVal) {
-      if (!canCurrentUserEdit()) {
+      if (!canCurrentUserReportProgress()) {
         renderAll();
         showToast('Alleen-lezen modus: voortgang kan niet worden gewijzigd', true);
         return;
@@ -4283,9 +4284,33 @@
       syncStartTimeWithModalPredecessors();
     }
 
+    function setTaskModalProgressOnlyLock(progressOnly) {
+      const lockFieldIds = [
+        'woNumber', 'actNumberInput', 'equipmentTag', 'orderDescInput', 'taskName',
+        'ptwNumber', 'ptwStatus', 'contractor', 'predecessorId', 'multiPredecessorCheckbox',
+        'extraPredecessorSelect', 'startDateInput', 'startHourOfDay', 'durationHours',
+        'manualCriticalSelect'
+      ];
+      lockFieldIds.forEach(fid => {
+        const el = document.getElementById(fid);
+        if (!el) return;
+        el.disabled = Boolean(progressOnly);
+        el.classList.toggle('opacity-60', Boolean(progressOnly));
+        el.classList.toggle('cursor-not-allowed', Boolean(progressOnly));
+      });
+      const restoreBtn = document.getElementById('modalRestoreOrigDateBtn');
+      if (progressOnly && restoreBtn) restoreBtn.classList.add('hidden');
+    }
+
     function openTaskModal(id = null) {
-      if (!canCurrentUserEdit()) {
+      const fullEdit = canCurrentUserEdit();
+      const progressOnly = !fullEdit && canCurrentUserReportProgress();
+      if (!fullEdit && !progressOnly) {
         showToast('Alleen-lezen modus: je hebt geen bewerkrechten', true);
+        return;
+      }
+      if (progressOnly && !id) {
+        showToast('Met de rol Voortgang melden kun je alleen voortgang van bestaande taken bijwerken', true);
         return;
       }
       const modal = document.getElementById('taskModal');
@@ -4369,8 +4394,16 @@
         document.getElementById('modalContractorCalHint').textContent =
           `Kalender ${t.contractor}: ${cal.daysPerWeek} dagen/week × ${cal.hoursPerDay}u/dag`;
 
-        delBtn.classList.remove('hidden');
+        if (progressOnly) {
+          document.getElementById('modalTitle').textContent = `Voortgang Melden — Order ${t.woNumber}${t.actNumber ? ' / Act. ' + t.actNumber : ''}`;
+          delBtn.classList.add('hidden');
+          setTaskModalProgressOnlyLock(true);
+        } else {
+          delBtn.classList.remove('hidden');
+          setTaskModalProgressOnlyLock(false);
+        }
       } else {
+        setTaskModalProgressOnlyLock(false);
         const defaultStartParts = hourToDateParts(6);
         document.getElementById('modalTitle').textContent = 'Nieuwe Order / Activiteit';
         document.getElementById('taskId').value = '';
@@ -4409,11 +4442,32 @@
 
     function saveTask(e) {
       e.preventDefault();
-      if (!canCurrentUserEdit()) {
+      const fullEdit = canCurrentUserEdit();
+      const progressOnly = !fullEdit && canCurrentUserReportProgress();
+      if (!fullEdit && !progressOnly) {
         showToast('Geen bewerkrechten', true);
         return;
       }
       const id = document.getElementById('taskId').value;
+      if (progressOnly) {
+        if (!id) return;
+        const existingTask = tasks.find(t => t.id === id);
+        if (!existingTask) return;
+        const nextStatus = document.getElementById('execStatus').value;
+        const nextPct = Number(document.getElementById('progressPct').value);
+        existingTask.status = nextStatus;
+        existingTask.progress = nextPct;
+        recordProjectActivity(
+          `Voortgang ${existingTask.woNumber}${existingTask.actNumber ? '#' + existingTask.actNumber : ''} → ${nextPct}% (${nextStatus})`,
+          existingTask.name,
+          'progress'
+        );
+        saveTasks();
+        closeTaskModal();
+        renderAll();
+        showToast(`Voortgang van ${existingTask.woNumber} bijgewerkt naar ${nextPct}%`);
+        return;
+      }
       const candidatePredIds = getActiveModalPredecessorIds();
 
       for (const candId of candidatePredIds) {
@@ -6337,12 +6391,12 @@
       const projUsers = fbProjectRolesMap && fbProjectRolesMap[projectId];
       if (projUsers && projUsers[key] && projUsers[key].role) {
         const r = projUsers[key].role;
-        return (r === 'admin' || r === 'editor' || r === 'viewer') ? r : 'none';
+        return (r === 'admin' || r === 'editor' || r === 'progress' || r === 'viewer') ? r : 'none';
       }
       // Backward-compatibiliteit voor rechten die eerder in sto_roles stonden op het hoofdproject
       if (projectId === DEFAULT_PROJECT_ID && fbLegacyRolesMap && fbLegacyRolesMap[key] && fbLegacyRolesMap[key].role) {
         const lr = fbLegacyRolesMap[key].role;
-        return (lr === 'admin' || lr === 'editor' || lr === 'viewer') ? lr : 'none';
+        return (lr === 'admin' || lr === 'editor' || lr === 'progress' || lr === 'viewer') ? lr : 'none';
       }
       return 'none';
     }
@@ -6357,7 +6411,7 @@
       return allIds
         .filter(pid => {
           const r = getUserRoleForProject(fbUser.email, pid);
-          return r === 'admin' || r === 'editor' || r === 'viewer';
+          return r === 'admin' || r === 'editor' || r === 'progress' || r === 'viewer';
         })
         .map(pid => catalog[pid]);
     }
@@ -6366,6 +6420,12 @@
       if (!fbAuth || !fbUser) return true;
       if (isSuperAdminEmail(fbUser.email)) return true;
       return fbCurrentUserRole === 'admin' || fbCurrentUserRole === 'editor';
+    }
+
+    function canCurrentUserReportProgress() {
+      if (!fbAuth || !fbUser) return true;
+      if (isSuperAdminEmail(fbUser.email)) return true;
+      return fbCurrentUserRole === 'admin' || fbCurrentUserRole === 'editor' || fbCurrentUserRole === 'progress';
     }
 
     function canCurrentUserManageRoles() {
@@ -6412,7 +6472,7 @@
           sel.disabled = false;
           sel.innerHTML = accessible.map(p => {
             const role = fbUser ? getUserRoleForProject(fbUser.email, p.id) : 'editor';
-            const badge = role === 'admin' ? ' (Eigenaar)' : (role === 'editor' ? ' (Bewerken)' : ' (Kijken)');
+            const badge = role === 'admin' ? ' (Eigenaar)' : (role === 'editor' ? ' (Bewerken)' : (role === 'progress' ? ' (Voortgang melden)' : ' (Kijken)'));
             return `<option value="${escapeHTML(p.id)}" ${p.id === fbRoomPath ? 'selected' : ''}>${escapeHTML(p.name)}${fbUser ? badge : ''}</option>`;
           }).join('');
         }
@@ -6503,6 +6563,16 @@
               <span><strong>Geen projecttoegang:</strong> Jouw account (<strong>${escapeHTML(fbUser.email)}</strong>) is nog aan geen enkel project gekoppeld.</span>
             </div>
             <span class="font-mono text-[11px] text-amber-800 dark:text-amber-300">Vraag toegang aan bij eigenaar: luuk.wattel@prezero.com</span>
+          `;
+          roBanner.classList.remove('hidden');
+        } else if (fbUser && fbCurrentUserRole === 'progress') {
+          roBanner.className = 'bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-300 dark:border-emerald-800/70 rounded-2xl px-4 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs';
+          roBanner.innerHTML = `
+            <div class="flex items-center gap-2.5 text-emerald-950 dark:text-emerald-200">
+              <i class="fa-solid fa-bars-progress text-emerald-600 dark:text-emerald-400"></i>
+              <span><strong>Voortgang melden actief:</strong> Je kunt dit project bekijken, filters/exports gebruiken en de <strong>voortgang (%) &amp; status</strong> van taken bijwerken.</span>
+            </div>
+            <span class="font-mono text-[11px] text-emerald-700 dark:text-emerald-300">Klik op een taak of schuifbalk in Takenmatrix</span>
           `;
           roBanner.classList.remove('hidden');
         } else if (fbUser && !editable) {
@@ -6717,7 +6787,7 @@
       const isAdmin = canCurrentUserManageRoles();
 
       if (syncBtn) {
-        if (canCurrentUserEdit()) syncBtn.classList.remove('hidden');
+        if (canCurrentUserReportProgress()) syncBtn.classList.remove('hidden');
         else syncBtn.classList.add('hidden');
       }
 
@@ -6810,7 +6880,7 @@
         const r = mergedEmails.get(lower);
         entries.push({
           email: lower,
-          role: r === 'editor' ? 'editor' : 'viewer',
+          role: r === 'editor' ? 'editor' : (r === 'progress' ? 'progress' : 'viewer'),
           isFixedAdmin: false
         });
       });
@@ -6830,6 +6900,7 @@
             <div class="flex items-center gap-1.5 shrink-0">
               <select onchange="updateUserRoleInFirebase('${escapeHTML(ent.email)}', this.value)" class="clean-select h-7 px-2 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold outline-none cursor-pointer">
                 <option value="viewer" ${ent.role === 'viewer' ? 'selected' : ''}>👁️ Alleen kijken</option>
+                <option value="progress" ${ent.role === 'progress' ? 'selected' : ''}>📊 Voortgang melden</option>
                 <option value="editor" ${ent.role === 'editor' ? 'selected' : ''}>✏️ Mag bewerken</option>
               </select>
               <button type="button" onclick="removeUserRoleFromFirebase('${escapeHTML(ent.email)}')" title="Toegang tot dit project intrekken" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors">
@@ -6870,7 +6941,7 @@
         await ref.set({
           id: projectId,
           name: projectName || getAllProjectsCatalog()[projectId]?.name || projectId,
-          role: role === 'editor' ? 'editor' : 'viewer',
+          role: role === 'editor' ? 'editor' : (role === 'progress' ? 'progress' : 'viewer'),
           updatedBy: fbUser.email,
           updatedAt: Date.now()
         });
@@ -6883,7 +6954,10 @@
       const key = emailToFirebaseKey(cleanEmail);
       const targetProjId = fbManageRoleProjectId || fbRoomPath || DEFAULT_PROJECT_ID;
       const projName = getAllProjectsCatalog()[targetProjId]?.name || targetProjId;
-      const normalizedRole = newRole === 'editor' ? 'editor' : 'viewer';
+      const normalizedRole = newRole === 'editor' ? 'editor' : (newRole === 'progress' ? 'progress' : 'viewer');
+      const roleLabelNL = normalizedRole === 'editor'
+        ? 'Mag bewerken'
+        : (normalizedRole === 'progress' ? 'Voortgang melden' : 'Alleen kijken');
       try {
         await fbDb.ref(`sto_project_roles/${targetProjId}/${key}`).set({
           email: cleanEmail,
@@ -6892,7 +6966,7 @@
           updatedAt: Date.now()
         });
         await syncUserProjectIndexEntry(cleanEmail, targetProjId, projName, normalizedRole);
-        showToast(`${cleanEmail} → ${normalizedRole === 'editor' ? 'Mag bewerken' : 'Alleen kijken'} in "${projName}"`);
+        showToast(`${cleanEmail} → ${roleLabelNL} in "${projName}"`);
       } catch (err) {
         console.error(err);
         showToast('Kon projectrechten niet opslaan: controleer Firebase Rules op sto_project_roles / sto_user_projects', true);
@@ -6929,10 +7003,11 @@
 
       if (state === 'connected') {
         const editable = canCurrentUserEdit();
+        const canProgress = canCurrentUserReportProgress();
         const hasAccess = fbCurrentUserRole !== 'none';
         const roleTag = fbCurrentUserRole === 'admin'
           ? 'Eigenaar'
-          : (editable ? 'Bewerken' : (hasAccess ? 'Alleen kijken' : 'Geen toegang'));
+          : (editable ? 'Bewerken' : (canProgress ? 'Voortgang melden' : (hasAccess ? 'Alleen kijken' : 'Geen toegang')));
         const projName = getAllProjectsCatalog()[fbRoomPath]?.name || fbRoomPath;
 
         if (!hasAccess) {
@@ -6943,6 +7018,10 @@
           dot.className = 'h-2.5 w-2.5 rounded-full bg-[#95D600] animate-pulse';
           label.textContent = detailText ? `Live • ${detailText} (${roleTag})` : `Live (${roleTag})`;
           btn.className = 'flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all border shadow-sm bg-emerald-50 hover:bg-emerald-100 dark:bg-[#002E37] dark:hover:bg-[#065768] text-emerald-900 dark:text-[#95D600] border-emerald-300 dark:border-[#95D600]/40';
+        } else if (canProgress) {
+          dot.className = 'h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse';
+          label.textContent = detailText ? `${detailText} • Voortgang melden` : 'Voortgang melden';
+          btn.className = 'flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all border shadow-sm bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700';
         } else {
           dot.className = 'h-2.5 w-2.5 rounded-full bg-sky-500';
           label.textContent = detailText ? `${detailText} • Alleen kijken` : 'Alleen kijken';
@@ -7140,7 +7219,7 @@
     }
 
     function scheduleCloudSyncPush() {
-      if (!fbDbRef || !fbUser || !canCurrentUserEdit()) return;
+      if (!fbDbRef || !fbUser || !canCurrentUserReportProgress()) return;
       clearTimeout(fbPushTimer);
       fbPushTimer = setTimeout(() => {
         pushLocalStateToFirebase(false);
@@ -7149,7 +7228,7 @@
 
     async function pushLocalStateToFirebase(manualTrigger = false) {
       if (!fbDbRef || !fbUser) return;
-      if (!canCurrentUserEdit()) {
+      if (!canCurrentUserReportProgress()) {
         if (manualTrigger) showToast('Alleen-lezen modus: je kunt niet naar de cloud schrijven', true);
         return;
       }
