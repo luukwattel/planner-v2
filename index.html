@@ -345,7 +345,7 @@
               </button>
               <button onclick="exportToPDF('wallchart')" class="w-full text-left px-4 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2.5">
                 <i class="fa-solid fa-file-pdf text-rose-600 w-4"></i>
-                <span>Exporteer PDF Planningskaart (1 vel • filter)</span>
+                <span>Exporteer PDF Planningskaart (Grootformaat • filter)</span>
               </button>
               <button onclick="exportToPDF('a3')" class="w-full text-left px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2.5">
                 <i class="fa-solid fa-print text-rose-500 w-4"></i>
@@ -5692,26 +5692,59 @@
     // =========================================================================
     // MS PROJECT-STIJL VECTOR GANTT PDF GENERATOR (MET ACTIEVE FILTERS)
     // =========================================================================
+    function getCurrentActiveAuthUser() {
+      return fbUser || (fbAuth && fbAuth.currentUser) || null;
+    }
+
+    function getCurrentDownloaderRoleLabelNL() {
+      const activeUser = getCurrentActiveAuthUser();
+      if (!activeUser) return 'Offline';
+      if (isSuperAdminEmail(activeUser.email) || fbCurrentUserRole === 'admin') return 'Eigenaar';
+      if (fbCurrentUserRole === 'editor') return 'Bewerken';
+      if (fbCurrentUserRole === 'progress') return 'Voortgang melden';
+      if (fbCurrentUserRole === 'viewer') return 'Alleen kijken';
+      const fallbackRole = getUserRoleForProject(activeUser.email, fbRoomPath);
+      if (fallbackRole === 'admin') return 'Eigenaar';
+      if (fallbackRole === 'editor') return 'Bewerken';
+      if (fallbackRole === 'progress') return 'Voortgang melden';
+      if (fallbackRole === 'viewer') return 'Alleen kijken';
+      return 'Gebruiker';
+    }
+
     function getCurrentDownloaderDisplayName() {
-      if (fbUser && fbUser.email) {
-        const email = String(fbUser.email).trim();
+      const activeUser = getCurrentActiveAuthUser();
+      if (activeUser && activeUser.email) {
+        const email = String(activeUser.email).trim();
         const localPart = email.split('@')[0] || email;
-        const formattedName = localPart
-          .split(/[._-]+/)
-          .filter(Boolean)
-          .map(part => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
-          .join(' ');
+        const formattedName = activeUser.displayName
+          ? String(activeUser.displayName).trim()
+          : localPart
+              .split(/[._-]+/)
+              .filter(Boolean)
+              .map(part => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+              .join(' ');
         return formattedName ? `${formattedName} (${email})` : email;
       }
       return 'Lokale gebruiker (Offline)';
     }
 
     function getCurrentDownloaderFileSlug() {
-      if (fbUser && fbUser.email) {
-        const localPart = String(fbUser.email).split('@')[0] || 'gebruiker';
+      const activeUser = getCurrentActiveAuthUser();
+      if (activeUser && activeUser.email) {
+        const localPart = String(activeUser.email).split('@')[0] || 'gebruiker';
         return localPart.replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase();
       }
       return 'lokaal';
+    }
+
+    function getResolvedProjectHeaderTitleForExport() {
+      const rawDomTitle = document.getElementById('headerProjectTitle')?.textContent?.trim() || '';
+      if (rawDomTitle && !rawDomTitle.includes('Geen project')) {
+        return rawDomTitle;
+      }
+      const catalog = getAllProjectsCatalog(true);
+      const projName = catalog[fbRoomPath]?.name || fbProjectsMap?.[fbRoomPath]?.name || fbRoomPath || DEFAULT_PROJECT_NAME;
+      return `LW Planner - ${projName}`;
     }
 
     function getUniqueDownloadStamp() {
@@ -5798,6 +5831,7 @@
       if (con && con !== 'ALL') parts.push(`Contractor=${con}`);
       if (ptw && ptw !== 'ALL') parts.push(`WVG=${ptw}`);
       if (crit) parts.push('Alleen Rode Draad');
+      if (onlyShiftedDayFilterActive) parts.push('Doorgeschoven taken');
       return parts.join(' | ');
     }
 
@@ -5823,15 +5857,32 @@
       const rows = [];
       let nextId = 1;
 
-      const minStart = Math.min(...filtered.map(t => t.startHour));
-      const maxEnd = Math.max(...filtered.map(t => t.ef));
-      const totalActiveWorkHours = Math.round(filtered.reduce((s, t) => s + (Number(t.duration) || 0), 0) * 10) / 10;
+      let minStart = Infinity;
+      let maxEnd = -Infinity;
+      let sumDur = 0;
+      let sumProg = 0;
+      const orderSet = new Set();
+      const revSet = new Set();
+
+      for (let i = 0; i < filtered.length; i++) {
+        const t = filtered[i];
+        if (t.startHour < minStart) minStart = t.startHour;
+        if (t.ef > maxEnd) maxEnd = t.ef;
+        sumDur += Number(t.duration) || 0;
+        sumProg += Number(t.progress) || 0;
+        orderSet.add(t.woNumber);
+        if (t.revisie) revSet.add(t.revisie);
+      }
+      if (!Number.isFinite(minStart)) minStart = 0;
+      if (!Number.isFinite(maxEnd)) maxEnd = minStart + 24;
+
+      const totalActiveWorkHours = Math.round(sumDur * 10) / 10;
       const totalLeadTimeHours = Math.max(0, Math.round((maxEnd - minStart) * 10) / 10);
 
-      const revList = Array.from(new Set(filtered.map(t => t.revisie).filter(Boolean)));
+      const revList = Array.from(revSet);
       const projectTitle = revList.length === 1
         ? `TS ${revList[0]} - Shutdown & Turnaround Planning`
-        : `STO Turnaround Planning (${new Set(filtered.map(t => t.woNumber)).size} orders)`;
+        : `STO Turnaround Planning (${orderSet.size} orders)`;
 
       // Rij 1: Projectsamenvatting — Duur = som actieve werkuren, Doorlooptijd = totale verstreken tijd (incl. wachttijd)
       rows.push({
@@ -5848,29 +5899,29 @@
         contractor: '',
         predDisplay: '',
         isCritical: false,
-        progress: Math.round(filtered.reduce((s, t) => s + (t.progress || 0), 0) / Math.max(1, filtered.length)),
+        progress: Math.round(sumProg / Math.max(1, filtered.length)),
         hasConflict: false,
         taskRef: null
       });
 
       // Groepeer gefilterde taken per SAP Order (gesorteerd op vroegste start)
       const orderGroups = new Map();
-      filtered.forEach(t => {
-        if (!orderGroups.has(t.woNumber)) {
-          orderGroups.set(t.woNumber, []);
+      for (let i = 0; i < filtered.length; i++) {
+        const t = filtered[i];
+        let grp = orderGroups.get(t.woNumber);
+        if (!grp) {
+          grp = { minEs: Infinity, items: [] };
+          orderGroups.set(t.woNumber, grp);
         }
-        orderGroups.get(t.woNumber).push(t);
-      });
+        if (t.es < grp.minEs) grp.minEs = t.es;
+        grp.items.push(t);
+      }
 
-      const sortedGroups = Array.from(orderGroups.entries()).sort((a, b) => {
-        const minA = Math.min(...a[1].map(x => x.es));
-        const minB = Math.min(...b[1].map(x => x.es));
-        return minA - minB;
-      });
-
+      const sortedGroups = Array.from(orderGroups.entries()).sort((a, b) => a[1].minEs - b[1].minEs);
       const taskIdToPdfId = new Map();
 
-      sortedGroups.forEach(([ordNum, items]) => {
+      sortedGroups.forEach(([ordNum, grpObj]) => {
+        const items = grpObj.items;
         // Sorteer subtaken binnen order op es / activiteitnummer
         items.sort((a, b) => (a.es - b.es) || String(a.actNumber || '').localeCompare(String(b.actNumber || ''), 'nl', { numeric: true }));
 
@@ -5879,11 +5930,24 @@
           (first.orderDescription && first.orderDescription.trim().toLowerCase() !== first.name.trim().toLowerCase());
 
         if (hasDistinctOrderHeader) {
-          const ordStart = Math.min(...items.map(x => x.startHour));
-          const ordEnd = Math.max(...items.map(x => x.ef));
-          const ordActiveWork = Math.round(items.reduce((s, x) => s + (Number(x.duration) || 0), 0) * 10) / 10;
+          let ordStart = Infinity;
+          let ordEnd = -Infinity;
+          let ordSumDur = 0;
+          let ordSumProg = 0;
+          let anyCrit = false;
+          let anyConflict = false;
+          for (let i = 0; i < items.length; i++) {
+            const x = items[i];
+            if (x.startHour < ordStart) ordStart = x.startHour;
+            if (x.ef > ordEnd) ordEnd = x.ef;
+            ordSumDur += Number(x.duration) || 0;
+            ordSumProg += Number(x.progress) || 0;
+            if (x.isCritical) anyCrit = true;
+            if (x.hasConflict) anyConflict = true;
+          }
+          const ordActiveWork = Math.round(ordSumDur * 10) / 10;
           const ordLeadTime = Math.max(0, Math.round((ordEnd - ordStart) * 10) / 10);
-          const ordProg = Math.round(items.reduce((s, x) => s + (x.progress || 0), 0) / items.length);
+          const ordProg = Math.round(ordSumProg / items.length);
           const headerTitle = first.orderDescription
             ? `${first.orderDescription}${first.tag ? ' (' + first.tag + ')' : ''}`
             : `Order ${ordNum} (${first.tag || ''})`;
@@ -5901,14 +5965,15 @@
             endHour: ordEnd,
             contractor: '',
             predDisplay: '',
-            isCritical: items.some(x => x.isCritical),
+            isCritical: anyCrit,
             progress: ordProg,
-            hasConflict: items.some(x => x.hasConflict),
+            hasConflict: anyConflict,
             taskRef: null
           });
         }
 
-        items.forEach(t => {
+        for (let i = 0; i < items.length; i++) {
+          const t = items[i];
           const assignedId = nextId++;
           taskIdToPdfId.set(t.id, assignedId);
           const activeDur = Math.round(t.duration * 10) / 10;
@@ -5935,11 +6000,12 @@
             hasConflict: Boolean(t.hasConflict),
             taskRef: t
           });
-        });
+        }
       });
 
       // Vul 'Voorafgaande taken' kolom met alle PDF rij-ID's (zoals MS Project: bijv. "4; 7")
-      rows.forEach(r => {
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
         if (r.rowType === 'task' && Array.isArray(r.predTaskIds) && r.predTaskIds.length > 0) {
           const labels = r.predTaskIds.map(pid => {
             if (taskIdToPdfId.has(pid)) {
@@ -5952,7 +6018,7 @@
           }).filter(Boolean);
           r.predDisplay = labels.join('; ');
         }
-      });
+      }
 
       return { rows, taskIdToPdfId, minStart, maxEnd };
     }
@@ -5974,8 +6040,154 @@
       doc.triangle(cx - r, cy, cx + r, cy, cx, cy + r, 'F');
     }
 
+    function drawPreZeroPdfFooterAndLegend(doc, opts) {
+      const {
+        tableLeft,
+        totalContentW,
+        footerTop,
+        footerBoxH,
+        curPageW,
+        curPageH,
+        isA3,
+        projHeaderTitle,
+        downloaderName,
+        downloaderRole,
+        exportTimestamp,
+        uniqueOrderCount,
+        filteredCount,
+        totalTaskCount,
+        filterSummary,
+        pageIdx,
+        totalPages
+      } = opts;
+
+      // Buitenkader voettekst & legenda balk
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(148, 163, 184);
+      doc.setLineWidth(0.65);
+      doc.rect(tableLeft, footerTop, totalContentW, footerBoxH, 'FD');
+
+      // Linker PreZero Petrol blok (#00424F) met PreZero Lime scheidslijn (#95D600)
+      const metaBlockW = Math.min(460, Math.max(350, totalContentW * 0.34));
+      doc.setFillColor(0, 66, 79);
+      doc.rect(tableLeft, footerTop, metaBlockW, footerBoxH, 'F');
+      doc.setDrawColor(149, 214, 0);
+      doc.setLineWidth(1.2);
+      doc.line(tableLeft + metaBlockW, footerTop, tableLeft + metaBlockW, footerTop + footerBoxH);
+
+      const innerMetaW = metaBlockW - 12;
+
+      // Regel 1: Organisatie & Projecttitel
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(isA3 ? 6.8 : 7.8);
+      doc.setTextColor(255, 255, 255);
+      doc.text(
+        fitTextToWidth(doc, `PreZero | ${projHeaderTitle}`, innerMetaW),
+        tableLeft + 6,
+        footerTop + (isA3 ? 11 : 12.5)
+      );
+
+      // Regel 2: Gedownload door + rol + gegarandeerd zichtbare datum/tijdstempel
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(isA3 ? 6.0 : 6.9);
+      doc.setTextColor(149, 214, 0);
+      const stampSuffix = `  |  ${exportTimestamp}`;
+      const stampW = doc.getTextWidth(pdfSafeText(stampSuffix));
+      const roleSuffix = downloaderRole && downloaderRole !== 'Offline' ? ` [${downloaderRole}]` : '';
+      const userPrefix = fitTextToWidth(
+        doc,
+        `Gedownload door: ${downloaderName}${roleSuffix}`,
+        Math.max(120, innerMetaW - stampW)
+      );
+      doc.text(
+        pdfSafeText(userPrefix + stampSuffix),
+        tableLeft + 6,
+        footerTop + (isA3 ? 21.5 : 24.5)
+      );
+
+      // Regel 3: Scope & Actief filter
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(isA3 ? 5.9 : 6.7);
+      doc.setTextColor(220, 236, 239);
+      doc.text(
+        fitTextToWidth(doc, `Scope: ${uniqueOrderCount} orders (${filteredCount}/${totalTaskCount} taken)  |  Filter: ${filterSummary}`, innerMetaW),
+        tableLeft + 6,
+        footerTop + (isA3 ? 31.5 : 36)
+      );
+
+      // Rechter legenda-items (alle 8 onderdelen voor iedere gebruiker en elk formaat)
+      const legendStartX = tableLeft + metaBlockW + 14;
+      const availLegendW = Math.max(200, totalContentW - metaBlockW - 24);
+      const legendItems = [
+        { type: 'task', label: 'Taak (Parallel)' },
+        { type: 'crit', label: 'Kritiek (Rode Draad)' },
+        { type: 'prog', label: 'Voortgang' },
+        { type: 'order', label: 'Samenvatting (SAP Order)' },
+        { type: 'proj', label: 'Projectsamenvatting' },
+        { type: 'mile', label: 'Mijlpaal (0 uur)' },
+        { type: 'wvg_ok', label: 'WVG Vrijgegeven' },
+        { type: 'wvg_loto', label: 'WVG Wacht op LOTO / Aanvr.' }
+      ];
+
+      const colsPerRow = availLegendW > 760 ? 8 : 4;
+      const itemSlotW = availLegendW / colsPerRow;
+
+      legendItems.forEach((item, idx) => {
+        const r = Math.floor(idx / colsPerRow);
+        const c = idx % colsPerRow;
+        const lx = legendStartX + c * itemSlotW;
+        const ly = colsPerRow === 8
+          ? (footerTop + footerBoxH * 0.52)
+          : (footerTop + (isA3 ? 13 : 15) + r * (isA3 ? 15 : 16.5));
+
+        if (item.type === 'task') {
+          doc.setFillColor(138, 187, 237);
+          doc.setDrawColor(66, 122, 182);
+          doc.setLineWidth(0.5);
+          doc.rect(lx, ly - 4, 18, 6, 'FD');
+        } else if (item.type === 'crit') {
+          doc.setFillColor(247, 138, 136);
+          doc.setDrawColor(210, 40, 40);
+          doc.setLineWidth(0.5);
+          doc.rect(lx, ly - 4, 18, 6, 'FD');
+        } else if (item.type === 'prog') {
+          doc.setFillColor(138, 187, 237);
+          doc.setDrawColor(66, 122, 182);
+          doc.rect(lx, ly - 4, 18, 6, 'FD');
+          doc.setFillColor(29, 78, 137);
+          doc.rect(lx, ly - 2.3, 11, 2.6, 'F');
+        } else if (item.type === 'order') {
+          drawSummaryBracketBar(doc, lx, lx + 18, ly - 3, 2.8, [84, 84, 84]);
+        } else if (item.type === 'proj') {
+          drawSummaryBracketBar(doc, lx, lx + 18, ly - 3, 3.2, [30, 41, 59]);
+        } else if (item.type === 'mile') {
+          drawMilestoneDiamond(doc, lx + 9, ly - 1, 3.4);
+        } else if (item.type === 'wvg_ok') {
+          doc.setFillColor(16, 185, 129);
+          doc.rect(lx + 5, ly - 4, 6, 6, 'F');
+        } else if (item.type === 'wvg_loto') {
+          doc.setFillColor(249, 115, 22);
+          doc.rect(lx + 2, ly - 4, 6, 6, 'F');
+          doc.setFillColor(245, 158, 11);
+          doc.rect(lx + 10, ly - 4, 6, 6, 'F');
+        }
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(isA3 ? 6.0 : 6.8);
+        doc.setTextColor(30, 41, 59);
+        doc.text(fitTextToWidth(doc, item.label, itemSlotW - 25), lx + 22, ly + 1);
+      });
+
+      // Paginanummer gecentreerd onder de voettekstbalk
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(isA3 ? 6.5 : 7.2);
+      doc.setTextColor(71, 85, 105);
+      const pageNumY = Math.min(curPageH - 6, footerTop + footerBoxH + (isA3 ? 11 : 12.5));
+      doc.text(`Pagina ${pageIdx + 1}${totalPages > 1 ? ' van ' + totalPages : ''}`, curPageW / 2, pageNumY, { align: 'center' });
+    }
+
     function exportToPDF(mode = 'wallchart') {
-      document.getElementById('actionMenu').classList.add('hidden');
+      document.getElementById('actionMenu')?.classList.add('hidden');
 
       const jsPDFCtor = (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : window.jsPDF;
       if (!jsPDFCtor) {
@@ -6003,14 +6215,17 @@
       const axisTotalHours = spanDays * 24;
 
       // Layout afmetingen per modus:
-      // 'wallchart' = grootformaat MS Project overzichtskaart (zoals het A0 voorbeeld 2026 planning 26TS-002 V3.pdf)
+      // 'wallchart' = grootformaat MS Project overzichtskaart
       // 'a3' = standaard A3 Liggend meerpagina afdrukformaat
       const isA3 = mode === 'a3';
       const scale = isA3 ? 0.72 : 1.0;
 
       const margin = isA3 ? 18 : 26;
       const headerH = isA3 ? 28 : 34;
-      const footerH = isA3 ? 46 : 56;
+      const footerBoxH = isA3 ? 38 : 44;
+      const footerGap = isA3 ? 8 : 12;
+      const pageNumSpace = isA3 ? 14 : 16;
+      const footerReservedH = footerGap + footerBoxH + pageNumSpace;
       const rowH = isA3 ? 13.5 : 15.5;
       const fontSizeRow = isA3 ? 6.2 : 7.4;
       const fontSizeHeader = isA3 ? 6.6 : 7.8;
@@ -6030,14 +6245,13 @@
       ];
       const tableWidth = cols.reduce((s, c) => s + c.w, 0);
 
-      let pageW, pageH, ganttWidth, rowsPerPage;
+      let pageW, ganttWidth, rowsPerPage;
       if (isA3) {
         pageW = 1190.55; // A3 Landscape pt
-        pageH = 841.89;
+        const fixedA3H = 841.89;
         ganttWidth = pageW - (margin * 2) - tableWidth;
-        rowsPerPage = Math.max(10, Math.floor((pageH - (margin * 2) - headerH - footerH) / rowH));
+        rowsPerPage = Math.max(10, Math.floor((fixedA3H - (margin * 2) - headerH - footerReservedH) / rowH));
       } else {
-        // Dynamische MS Project Planningskaart breedte (tot A0 breedte 3370 pt)
         let idealDayPx = 156;
         if (spanDays > 18 && spanDays <= 45) idealDayPx = 64;
         else if (spanDays > 45 && spanDays <= 100) idealDayPx = 28;
@@ -6046,68 +6260,84 @@
         ganttWidth = Math.min(2560, Math.max(920, spanDays * idealDayPx));
         pageW = margin * 2 + tableWidth + ganttWidth;
 
-        const maxRowsSingleSheet = 210;
-        rowsPerPage = Math.min(maxRowsSingleSheet, Math.max(rows.length, 18));
-        const neededH = margin * 2 + headerH + (Math.min(rows.length, rowsPerPage) * rowH) + footerH + 8;
-        pageH = Math.max(595, Math.min(4800, neededH));
+        // Maximaal 220 rijen per grootformaat kaartblad (~3.550 pt hoog, ruim onder de PDF-limiet van 14.400 pt)
+        const maxRowsSingleSheet = 220;
+        rowsPerPage = Math.min(maxRowsSingleSheet, Math.max(rows.length, 1));
       }
 
       const pxPerHour = ganttWidth / axisTotalHours;
       const totalPages = Math.max(1, Math.ceil(rows.length / rowsPerPage));
 
+      // Bereken per pagina exacte afmetingen en oriëntatie zodat jsPDF NOOIT breedte en hoogte omwisselt wanneer curPageH > pageW!
+      function getPageSpec(pIdx) {
+        const pStart = pIdx * rowsPerPage;
+        const pRows = rows.slice(pStart, pStart + rowsPerPage);
+        const bHeight = pRows.length * rowH;
+        const curPageW = pageW;
+        const curPageH = isA3
+          ? 841.89
+          : (margin * 2 + headerH + bHeight + footerReservedH);
+        const curOrientation = curPageW >= curPageH ? 'landscape' : 'portrait';
+        return { pRows, bHeight, curPageW, curPageH, curOrientation };
+      }
+
+      const firstSpec = getPageSpec(0);
       const doc = new jsPDFCtor({
-        orientation: 'landscape',
+        orientation: firstSpec.curOrientation,
         unit: 'pt',
-        format: [pageW, pageH],
+        format: [firstSpec.curPageW, firstSpec.curPageH],
         compress: true
       });
 
       const showLinks = Boolean(document.getElementById('showLinksCheckbox')?.checked);
       const dlStamp = getUniqueDownloadStamp();
       const downloaderName = getCurrentDownloaderDisplayName();
+      const downloaderRole = getCurrentDownloaderRoleLabelNL();
       const downloaderSlug = getCurrentDownloaderFileSlug();
+      const projHeaderTitle = getResolvedProjectHeaderTitleForExport();
       const exportTimestamp = dlStamp.displayNL;
       const uniqueOrderCount = new Set(filtered.map(t => t.woNumber)).size;
 
       for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
+        const spec = pageIdx === 0 ? firstSpec : getPageSpec(pageIdx);
         if (pageIdx > 0) {
-          doc.addPage([pageW, pageH], 'landscape');
+          doc.addPage([spec.curPageW, spec.curPageH], spec.curOrientation);
         }
 
-        const sliceStart = pageIdx * rowsPerPage;
-        const pageRows = rows.slice(sliceStart, sliceStart + rowsPerPage);
+        const pageRows = spec.pRows;
+        const curPageW = spec.curPageW;
+        const curPageH = spec.curPageH;
         const contentTop = margin;
         const bodyTop = contentTop + headerH;
-        const bodyHeight = pageRows.length * rowH;
+        const bodyHeight = spec.bHeight;
         const tableLeft = margin;
         const ganttLeft = margin + tableWidth;
         const ganttRight = ganttLeft + ganttWidth;
+        const totalContentW = tableWidth + ganttWidth;
 
         // Witte pagina-achtergrond
         doc.setFillColor(255, 255, 255);
-        doc.rect(0, 0, pageW, pageH, 'F');
+        doc.rect(0, 0, curPageW, curPageH, 'F');
 
         // 1. GANTT ACHTERGROND & TIJDLIJN RASTER (WEEKEND-ARCERING + UREN/DAGEN/WEKEN)
         const dayWidthPt = 24 * pxPerHour;
 
         // Header balk achtergrond in PreZero Petrol (#00424F)
         doc.setFillColor(0, 66, 79);
-        doc.rect(tableLeft, contentTop, tableWidth + ganttWidth, headerH, 'F');
+        doc.rect(tableLeft, contentTop, totalContentW, headerH, 'F');
 
         for (let d = 0; d < spanDays; d++) {
           const absDayIdx = startDayIdx + d;
           const xDay = ganttLeft + d * dayWidthPt;
           const dInfo = formatMsProjectDayHeader(absDayIdx);
 
-          // Weekend kolom arcering (zoals MS Project lichtgrijs 0.968)
+          // Weekend kolom arcering
           if (dInfo.isWeekend) {
             doc.setFillColor(246, 247, 249);
             doc.rect(xDay, bodyTop, dayWidthPt, bodyHeight, 'F');
           }
 
-          // Kies schaalweergave afhankelijk van dayWidthPt zodat tekst nooit overlapt
           if (dayWidthPt >= 88) {
-            // Gedetailleerde modus: Dag-header boven + 0 / 6 / 12 / 18 uur-onderverdeling (exact zoals voorbeeld PDF!)
             doc.setDrawColor(203, 213, 225);
             doc.setLineWidth(0.6);
             doc.line(xDay, contentTop, xDay, bodyTop + bodyHeight);
@@ -6117,7 +6347,6 @@
             doc.setTextColor(255, 255, 255);
             doc.text(pdfSafeText(dInfo.label), xDay + 3, contentTop + headerH * 0.42);
 
-            // 6-uurs vakjes (0, 6, 12, 18) in PreZero Lime
             const subTicks = [0, 6, 12, 18];
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(Math.max(5.2, fontSizeHeader - 1.3));
@@ -6133,7 +6362,6 @@
               doc.text(String(hr), sx + 2, contentTop + headerH - 4);
             });
           } else if (dayWidthPt >= 22) {
-            // Middel-modus: Maand/Week boven + Dag-etiket onder
             const isMonday = dInfo.dayOfWeek === 1 || d === 0;
             doc.setDrawColor(isMonday ? 180 : 228, isMonday ? 192 : 233, isMonday ? 208 : 240);
             doc.setLineWidth(isMonday ? 0.65 : 0.35);
@@ -6142,15 +6370,14 @@
             if (isMonday && dayWidthPt * 5 > 45) {
               doc.setFont('helvetica', 'bold');
               doc.setFontSize(fontSizeHeader - 0.5);
-              doc.setTextColor(30, 41, 59);
+              doc.setTextColor(255, 255, 255);
               doc.text(pdfSafeText(dInfo.label), xDay + 2.5, contentTop + headerH * 0.40);
             }
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(Math.max(5.0, fontSizeHeader - 1.5));
-            doc.setTextColor(71, 85, 105);
+            doc.setTextColor(149, 214, 0);
             doc.text(pdfSafeText(dInfo.shortLabel), xDay + 1.5, contentTop + headerH - 4);
           } else {
-            // Lange-horizon modus (>90 dagen): Maand + Maandag-lijnen
             const dom = dInfo.dateObj.getUTCDate();
             const isFirstOfMonth = dom === 1 || d === 0;
             const isMonday = dInfo.dayOfWeek === 1;
@@ -6163,7 +6390,7 @@
               const mLabel = `${monthsFull[dInfo.dateObj.getUTCMonth()]} '${String(dInfo.dateObj.getUTCFullYear()).slice(-2)}`;
               doc.setFont('helvetica', 'bold');
               doc.setFontSize(fontSizeHeader - 0.5);
-              doc.setTextColor(30, 41, 59);
+              doc.setTextColor(255, 255, 255);
               doc.text(mLabel, xDay + 2.5, contentTop + headerH * 0.42);
             } else if (isMonday) {
               doc.setDrawColor(220, 226, 234);
@@ -6172,7 +6399,7 @@
               if (dayWidthPt * 7 >= 26) {
                 doc.setFont('helvetica', 'normal');
                 doc.setFontSize(5.2);
-                doc.setTextColor(100, 116, 139);
+                doc.setTextColor(149, 214, 0);
                 doc.text(pdfSafeText(dInfo.shortLabel), xDay + 1.5, contentTop + headerH - 4);
               }
             }
@@ -6214,7 +6441,6 @@
         doc.setLineWidth(1.4);
         doc.line(tableLeft, bodyTop, ganttRight, bodyTop);
 
-        // Bewaar balk-posities op deze pagina voor afhankelijkheidspijlen
         const pageTaskBarCoords = new Map();
 
         // 3. RIJEN TEKENEN (TABEL + GANTT BALKEN)
@@ -6223,12 +6449,11 @@
           const yMid = yTop + rowH / 2;
           const yText = yTop + rowH * 0.68;
 
-          // Rij-achtergrond in de tabel (MS Project stijl: lichtblauw-grijs voor samenvattingen, subtiele zebra voor taken)
           if (row.rowType === 'project') {
             doc.setFillColor(226, 232, 240);
             doc.rect(tableLeft, yTop, tableWidth, rowH, 'F');
           } else if (row.rowType === 'order') {
-            doc.setFillColor(217, 226, 243); // (0.851, 0.886, 0.953) uit voorbeeld PDF!
+            doc.setFillColor(217, 226, 243);
             doc.rect(tableLeft, yTop, tableWidth, rowH, 'F');
           } else if (rodeDraadActive && row.isCritical) {
             doc.setFillColor(254, 242, 242);
@@ -6238,12 +6463,10 @@
             doc.rect(tableLeft, yTop, tableWidth, rowH, 'F');
           }
 
-          // Horizontale rijlijn over de gehele breedte
           doc.setDrawColor(226, 232, 240);
           doc.setLineWidth(0.35);
           doc.line(tableLeft, yTop + rowH, ganttRight, yTop + rowH);
 
-          // Verticale kolomlijnen opnieuw licht doortrekken over rij-achtergrond
           let cx = tableLeft;
           const isSummary = row.rowType === 'project' || row.rowType === 'order';
           doc.setFont('helvetica', isSummary ? 'bold' : 'normal');
@@ -6261,7 +6484,6 @@
             if (col.key === 'id') {
               doc.text(String(row.pdfId), cx + col.w - pad, yText, { align: 'right' });
             } else if (col.key === 'wvg' && row.rowType === 'task') {
-              // Gekleurd PTW/WVG blokje + korte statuscode
               let dotRgb = [148, 163, 184];
               let shortPtw = 'Open';
               if (row.ptwStatus === 'Vrijgegeven') {
@@ -6310,7 +6532,7 @@
 
           // 4. GANTT BALK TEKENEN RECHTS
           const rawX1 = ganttLeft + (row.startHour - axisStartHour) * pxPerHour;
-          const rawX2 = ganttLeft + ((row.rowType === 'task' ? row.endHour : row.endHour) - axisStartHour) * pxPerHour;
+          const rawX2 = ganttLeft + (row.endHour - axisStartHour) * pxPerHour;
           const x1 = Math.max(ganttLeft, Math.min(ganttRight - 2, rawX1));
           const x2 = Math.max(x1, Math.min(ganttRight, rawX2));
 
@@ -6337,11 +6559,9 @@
 
               const isCritBar = rodeDraadActive && row.isCritical;
               if (isCritBar) {
-                // MS Project Kritiek / Rode Draad balk (zalmrood met rode rand)
                 doc.setFillColor(247, 138, 136);
                 doc.setDrawColor(210, 40, 40);
               } else {
-                // MS Project Standaard Taakbalk (helder hemelsblauw met staalblauwe rand)
                 doc.setFillColor(138, 187, 237);
                 doc.setDrawColor(66, 122, 182);
               }
@@ -6353,7 +6573,6 @@
               }
               doc.rect(x1, barY, barW, barH, 'FD');
 
-              // Voortgangsbalk binnenin taakbalk
               if (row.progress > 0) {
                 const progW = Math.max(1.5, barW * (Math.min(100, row.progress) / 100));
                 const progH = barH * 0.42;
@@ -6362,7 +6581,6 @@
                 doc.rect(x1, yMid - progH / 2, progW, progH, 'F');
               }
 
-              // Resourcenaam rechts naast de balk (exact zoals in MS Project voorbeeld!)
               if (row.contractor) {
                 const labelX = x1 + barW + 4;
                 const remW = ganttRight - labelX - 3;
@@ -6390,44 +6608,43 @@
               if (!pageTaskBarCoords.has(pid)) return;
               const src = pageTaskBarCoords.get(pid);
               const dst = pageTaskBarCoords.get(row.taskRef.id);
-            const isCritLink = rodeDraadActive && src.isCritical && dst.isCritical;
+              const isCritLink = rodeDraadActive && src.isCritical && dst.isCritical;
 
-            if (row.hasConflict) {
-              doc.setDrawColor(217, 119, 6);
-              doc.setFillColor(217, 119, 6);
-              doc.setLineWidth(0.75);
-            } else if (isCritLink) {
-              doc.setDrawColor(220, 38, 38);
-              doc.setFillColor(220, 38, 38);
-              doc.setLineWidth(0.75);
-            } else {
-              doc.setDrawColor(100, 116, 139);
-              doc.setFillColor(100, 116, 139);
-              doc.setLineWidth(0.45);
-            }
+              if (row.hasConflict) {
+                doc.setDrawColor(217, 119, 6);
+                doc.setFillColor(217, 119, 6);
+                doc.setLineWidth(0.75);
+              } else if (isCritLink) {
+                doc.setDrawColor(220, 38, 38);
+                doc.setFillColor(220, 38, 38);
+                doc.setLineWidth(0.75);
+              } else {
+                doc.setDrawColor(100, 116, 139);
+                doc.setFillColor(100, 116, 139);
+                doc.setLineWidth(0.45);
+              }
 
-            const sx = src.x2;
-            const sy = src.yMid;
-            const ex = dst.x1;
-            const ey = dst.yMid;
+              const sx = src.x2;
+              const sy = src.yMid;
+              const ex = dst.x1;
+              const ey = dst.yMid;
 
-            if (ex >= sx + 5) {
-              const midX = sx + Math.min(8, (ex - sx) / 2);
-              doc.line(sx, sy, midX, sy);
-              doc.line(midX, sy, midX, ey);
-              doc.line(midX, ey, ex, ey);
-            } else {
-              const stubR = Math.min(ganttRight - 2, sx + 5);
-              const stubL = Math.max(ganttLeft + 2, ex - 6);
-              const detourY = sy < ey ? sy + rowH * 0.48 : sy - rowH * 0.48;
-              doc.line(sx, sy, stubR, sy);
-              doc.line(stubR, sy, stubR, detourY);
-              doc.line(stubR, detourY, stubL, detourY);
-              doc.line(stubL, detourY, stubL, ey);
-              doc.line(stubL, ey, ex, ey);
-            }
+              if (ex >= sx + 5) {
+                const midX = sx + Math.min(8, (ex - sx) / 2);
+                doc.line(sx, sy, midX, sy);
+                doc.line(midX, sy, midX, ey);
+                doc.line(midX, ey, ex, ey);
+              } else {
+                const stubR = Math.min(ganttRight - 2, sx + 5);
+                const stubL = Math.max(ganttLeft + 2, ex - 6);
+                const detourY = sy < ey ? sy + rowH * 0.48 : sy - rowH * 0.48;
+                doc.line(sx, sy, stubR, sy);
+                doc.line(stubR, sy, stubR, detourY);
+                doc.line(stubR, detourY, stubL, detourY);
+                doc.line(stubL, detourY, stubL, ey);
+                doc.line(stubL, ey, ex, ey);
+              }
 
-              // Pijlpunt bij aankomst
               const aw = 2.8;
               const ah = 1.8;
               if (ex - aw >= ganttLeft) {
@@ -6440,113 +6657,32 @@
         // Buitenkader rond Tabel + Gantt
         doc.setDrawColor(71, 85, 105);
         doc.setLineWidth(0.85);
-        doc.rect(tableLeft, contentTop, tableWidth + ganttWidth, headerH + bodyHeight, 'S');
+        doc.rect(tableLeft, contentTop, totalContentW, headerH + bodyHeight, 'S');
 
-        // 6. MS PROJECT-STIJL VOETTEKST & LEGENDA BALK ONDERAAN
-        const footerTop = pageH - margin - footerH + 6;
-        doc.setFillColor(248, 250, 252);
-        doc.setDrawColor(148, 163, 184);
-        doc.setLineWidth(0.65);
-        doc.rect(tableLeft, footerTop, tableWidth + ganttWidth, footerH - 12, 'FD');
+        // 6. ALTIJD PREZERO VOETTEKST- & LEGENDABALK ONDERAAN ELKE PAGINA VOOR ELKE GEBRUIKER EN ELKE ROL
+        const footerTop = isA3
+          ? (curPageH - margin - pageNumSpace - footerBoxH)
+          : (bodyTop + bodyHeight + footerGap);
 
-        // Linker project-, gebruiker- & filterblok (PreZero Huisstijl)
-        const metaBlockW = Math.min(410, (tableWidth + ganttWidth) * 0.34);
-        doc.setFillColor(0, 66, 79);
-        doc.rect(tableLeft, footerTop, metaBlockW, footerH - 12, 'F');
-        doc.setDrawColor(149, 214, 0);
-        doc.setLineWidth(1.0);
-        doc.line(tableLeft + metaBlockW, footerTop, tableLeft + metaBlockW, footerTop + footerH - 12);
-
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(isA3 ? 6.8 : 7.8);
-        doc.setTextColor(255, 255, 255);
-        const projHeaderTitle = document.getElementById('headerProjectTitle')?.textContent || 'LW Planner Planning';
-        doc.text(fitTextToWidth(doc, `PreZero | ${projHeaderTitle}`, metaBlockW - 12), tableLeft + 6, footerTop + 11);
-
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(isA3 ? 6.1 : 6.9);
-        doc.setTextColor(149, 214, 0);
-        doc.text(
-          fitTextToWidth(doc, `Gedownload door: ${downloaderName}  |  ${exportTimestamp}`, metaBlockW - 12),
-          tableLeft + 6,
-          footerTop + 22
-        );
-
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(isA3 ? 6.0 : 6.7);
-        doc.setTextColor(220, 236, 239);
-        doc.text(
-          fitTextToWidth(doc, `Scope: ${uniqueOrderCount} orders (${filtered.length}/${tasks.length} taken)  |  Filter: ${filterSummary}`, metaBlockW - 12),
-          tableLeft + 6,
-          footerTop + 32
-        );
-
-        // Rechter legenda-items (zoals onderaan het MS Project voorbeeld)
-        const legendStartX = tableLeft + metaBlockW + 14;
-        const availLegendW = (tableWidth + ganttWidth) - metaBlockW - 24;
-        const legendItems = [
-          { type: 'task', label: 'Taak (Parallel)' },
-          { type: 'crit', label: 'Kritiek (Rode Draad)' },
-          { type: 'prog', label: 'Voortgang' },
-          { type: 'order', label: 'Samenvatting (SAP Order)' },
-          { type: 'proj', label: 'Projectsamenvatting' },
-          { type: 'mile', label: 'Mijlpaal (0 uur)' },
-          { type: 'wvg_ok', label: 'WVG Vrijgegeven' },
-          { type: 'wvg_loto', label: 'WVG Wacht op LOTO / Aanvr.' }
-        ];
-
-        const colsPerRow = availLegendW > 760 ? 8 : 4;
-        const itemSlotW = availLegendW / colsPerRow;
-
-        legendItems.forEach((item, idx) => {
-          const r = Math.floor(idx / colsPerRow);
-          const c = idx % colsPerRow;
-          const lx = legendStartX + c * itemSlotW;
-          const ly = colsPerRow === 8 ? (footerTop + 19) : (footerTop + 13 + r * 15);
-
-          if (item.type === 'task') {
-            doc.setFillColor(138, 187, 237);
-            doc.setDrawColor(66, 122, 182);
-            doc.setLineWidth(0.5);
-            doc.rect(lx, ly - 4, 18, 6, 'FD');
-          } else if (item.type === 'crit') {
-            doc.setFillColor(247, 138, 136);
-            doc.setDrawColor(210, 40, 40);
-            doc.setLineWidth(0.5);
-            doc.rect(lx, ly - 4, 18, 6, 'FD');
-          } else if (item.type === 'prog') {
-            doc.setFillColor(138, 187, 237);
-            doc.setDrawColor(66, 122, 182);
-            doc.rect(lx, ly - 4, 18, 6, 'FD');
-            doc.setFillColor(29, 78, 137);
-            doc.rect(lx, ly - 2.3, 11, 2.6, 'F');
-          } else if (item.type === 'order') {
-            drawSummaryBracketBar(doc, lx, lx + 18, ly - 3, 2.8, [84, 84, 84]);
-          } else if (item.type === 'proj') {
-            drawSummaryBracketBar(doc, lx, lx + 18, ly - 3, 3.2, [30, 41, 59]);
-          } else if (item.type === 'mile') {
-            drawMilestoneDiamond(doc, lx + 9, ly - 1, 3.4);
-          } else if (item.type === 'wvg_ok') {
-            doc.setFillColor(16, 185, 129);
-            doc.rect(lx + 5, ly - 4, 6, 6, 'F');
-          } else if (item.type === 'wvg_loto') {
-            doc.setFillColor(249, 115, 22);
-            doc.rect(lx + 2, ly - 4, 6, 6, 'F');
-            doc.setFillColor(245, 158, 11);
-            doc.rect(lx + 10, ly - 4, 6, 6, 'F');
-          }
-
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(isA3 ? 6.0 : 6.8);
-          doc.setTextColor(30, 41, 59);
-          doc.text(fitTextToWidth(doc, item.label, itemSlotW - 26), lx + 22, ly + 1);
+        drawPreZeroPdfFooterAndLegend(doc, {
+          tableLeft,
+          totalContentW,
+          footerTop,
+          footerBoxH,
+          curPageW,
+          curPageH,
+          isA3,
+          projHeaderTitle,
+          downloaderName,
+          downloaderRole,
+          exportTimestamp,
+          uniqueOrderCount,
+          filteredCount: filtered.length,
+          totalTaskCount: tasks.length,
+          filterSummary,
+          pageIdx,
+          totalPages
         });
-
-        // Paginanummer gecentreerd helemaal onderaan (zoals 'Pagina 1' in voorbeeld)
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(isA3 ? 6.5 : 7.2);
-        doc.setTextColor(71, 85, 105);
-        doc.text(`Pagina ${pageIdx + 1}${totalPages > 1 ? ' van ' + totalPages : ''}`, pageW / 2, pageH - 8, { align: 'center' });
       }
 
       const revList = Array.from(new Set(filtered.map(t => t.revisie).filter(Boolean)));
@@ -6579,8 +6715,12 @@
 
       const activeFilter = isAnyFilterActive();
 
-      const minFilterStart = Math.min(...filtered.map(x => x.startHour));
-      const maxFilterEnd = Math.max(...filtered.map(x => x.ef));
+      let minFilterStart = Infinity;
+      let maxFilterEnd = -Infinity;
+      for (let i = 0; i < filtered.length; i++) {
+        if (filtered[i].startHour < minFilterStart) minFilterStart = filtered[i].startHour;
+        if (filtered[i].ef > maxFilterEnd) maxFilterEnd = filtered[i].ef;
+      }
       const totalActiveDurHours = Math.round(filtered.reduce((s, x) => s + Number(x.duration || 0), 0) * 10) / 10;
       const totalElapsedLeadHours = Math.max(0, Math.round((maxFilterEnd - minFilterStart) * 10) / 10);
 
@@ -6716,7 +6856,7 @@
       const filterInfoRows = [
         { 'Parameter': 'Organisatie', 'Waarde': 'PreZero — LW Planner' },
         { 'Parameter': 'Project', 'Waarde': getAllProjectsCatalog()[fbRoomPath]?.name || fbRoomPath },
-        { 'Parameter': 'Gedownload door', 'Waarde': downloaderName },
+        { 'Parameter': 'Gedownload door', 'Waarde': `${downloaderName} [${getCurrentDownloaderRoleLabelNL()}]` },
         { 'Parameter': 'Download Datum & Tijd', 'Waarde': dlStamp.displayNL },
         { 'Parameter': 'Unieke Export-ID', 'Waarde': `${dlStamp.fileSlug}_${downloaderSlug}` },
         { 'Parameter': 'Exportstatus', 'Waarde': activeFilter ? 'GEFILTERDE SELECTIE' : 'VOLLEDIGE PLANNING' },
@@ -7637,6 +7777,7 @@
         'button[onclick="openTaskModal()"]',
         'button[onclick="autoScheduleFromDependencies()"]',
         'button[onclick="resolveConflictsOnly()"]',
+        'button[onclick="commitCurrentAsOriginalBaseline()"]',
         'button[onclick="requestResetDemo()"]'
       ];
       topWriteSelectors.forEach(sel => {
