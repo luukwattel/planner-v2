@@ -910,9 +910,9 @@
   </nav>
 
   <!-- MODAL: SAP IW37N ENKEL DOCUMENT IMPORTEREN -->
-  <div id="sapImportModal" role="dialog" aria-modal="true" aria-label="SAP Spreadsheet Importeren" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
-      <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+  <div id="sapImportModal" role="dialog" aria-modal="true" aria-label="SAP Spreadsheet Importeren" class="hidden fixed inset-0 z-[90] overflow-y-auto bg-slate-950/75 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4">
+    <div class="my-auto bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full max-h-[calc(100dvh-2rem)] flex flex-col border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+      <div class="shrink-0 px-6 py-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center">
             <i class="fa-solid fa-file-excel text-sm"></i>
@@ -927,7 +927,7 @@
         </button>
       </div>
 
-      <div class="p-6 space-y-5">
+      <div class="p-6 space-y-5 overflow-y-auto flex-1 gantt-scroll">
         <!-- Enkele Drag & Drop / Bestandskiezer Zone -->
         <div id="sapSingleDropzone"
              ondragover="handleSapDragOver(event)"
@@ -1011,9 +1011,9 @@
   </div>
 
   <!-- MODAL: CONTRACTOR WERKALENDERS INSTELLEN -->
-  <div id="calendarsModal" role="dialog" aria-modal="true" aria-label="Contractor Werkkalenders" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-3xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
-      <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+  <div id="calendarsModal" role="dialog" aria-modal="true" aria-label="Contractor Werkkalenders" class="hidden fixed inset-0 z-[90] overflow-y-auto bg-slate-950/75 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4">
+    <div class="my-auto bg-white dark:bg-slate-900 rounded-3xl max-w-3xl w-full max-h-[calc(100dvh-2rem)] flex flex-col border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+      <div class="shrink-0 px-6 py-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center">
             <i class="fa-solid fa-calendar-week text-sm"></i>
@@ -1028,7 +1028,7 @@
         </button>
       </div>
 
-      <div class="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+      <div class="p-6 space-y-4 overflow-y-auto flex-1 gantt-scroll">
         <div class="flex flex-wrap items-end gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
           <div class="flex-1 min-w-[180px]">
             <label for="newCalContractorName" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Contractor / Werkplek toevoegen</label>
@@ -1073,9 +1073,9 @@
   </div>
 
   <!-- MODAL: TAAK TOEVOEGEN / BEWERKEN (MET DATUMKIEZER) -->
-  <div id="taskModal" role="dialog" aria-modal="true" aria-label="Taak Beheren" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
-      <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+  <div id="taskModal" role="dialog" aria-modal="true" aria-label="Taak Beheren" class="hidden fixed inset-0 z-[90] overflow-y-auto bg-slate-950/75 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4">
+    <div class="my-auto bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full max-h-[calc(100dvh-2rem)] flex flex-col border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+      <div class="shrink-0 px-6 py-3.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-lg bg-red-600 text-white flex items-center justify-center">
             <i class="fa-solid fa-wrench text-sm"></i>
@@ -1087,7 +1087,7 @@
         </button>
       </div>
 
-      <form id="taskForm" onsubmit="saveTask(event)" class="p-6 space-y-4">
+      <form id="taskForm" onsubmit="saveTask(event)" class="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1 gantt-scroll">
         <input type="hidden" id="taskId">
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -1261,8 +1261,8 @@
   </div>
 
   <!-- BEVESTIGINGSMODAL BULK VERWIJDEREN (GANTT SELECTIE) -->
-  <div id="bulkDeleteModal" role="dialog" aria-modal="true" aria-label="Geselecteerde orders verwijderen" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl">
+  <div id="bulkDeleteModal" role="dialog" aria-modal="true" aria-label="Geselecteerde orders verwijderen" class="hidden fixed inset-0 z-[90] overflow-y-auto bg-slate-950/75 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4">
+    <div class="my-auto bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 border border-slate-200 dark:border-slate-800 shadow-2xl">
       <div class="flex items-start gap-3.5">
         <div class="w-11 h-11 rounded-2xl bg-rose-100 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
           <i class="fa-solid fa-trash-can text-lg"></i>
@@ -1294,8 +1294,8 @@
   </div>
 
   <!-- BEVESTIGINGSMODAL RESET -->
-  <div id="resetModal" role="dialog" aria-modal="true" aria-label="SAP demo-data herstellen" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-sm w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl text-center">
+  <div id="resetModal" role="dialog" aria-modal="true" aria-label="SAP demo-data herstellen" class="hidden fixed inset-0 z-[90] overflow-y-auto bg-slate-950/75 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4">
+    <div class="my-auto bg-white dark:bg-slate-900 rounded-3xl max-w-sm w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl text-center">
       <div class="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-950/70 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto mb-4">
         <i class="fa-solid fa-rotate-left text-xl"></i>
       </div>
@@ -1309,8 +1309,8 @@
   </div>
 
   <!-- LOGIN SCHERM OVERLAY (ACTIEF ZODRA FIREBASE IS GEKOPPELD) -->
-  <div id="authGateModal" role="dialog" aria-modal="true" aria-label="Team Login" class="hidden fixed inset-0 z-[70] overflow-y-auto bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+  <div id="authGateModal" role="dialog" aria-modal="true" aria-label="Team Login" class="hidden fixed inset-0 z-[100] overflow-y-auto bg-slate-950/90 backdrop-blur-md flex items-start sm:items-center justify-center p-3 sm:p-4">
+    <div class="my-auto bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
       <div class="px-6 py-5 bg-[#00424F] border-b-2 border-[#95D600] text-white flex items-center justify-between">
         <div class="flex items-center gap-3">
           <div class="h-11 px-2 rounded-xl bg-[#00424F] flex items-center justify-center shrink-0">
@@ -1383,9 +1383,9 @@
   </div>
 
   <!-- MODAL: FIREBASE CONFIGURATIE & ACCOUNTBEHEER -->
-  <div id="cloudSettingsModal" role="dialog" aria-modal="true" aria-label="Account en Live Synchronisatie" class="hidden fixed inset-0 z-[80] overflow-y-auto bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
-      <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+  <div id="cloudSettingsModal" role="dialog" aria-modal="true" aria-label="Account en Live Synchronisatie" class="hidden fixed inset-0 z-[95] overflow-y-auto bg-slate-950/75 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4">
+    <div class="my-auto bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full max-h-[calc(100dvh-2rem)] flex flex-col border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+      <div class="shrink-0 px-6 py-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
             <i class="fa-solid fa-cloud text-sm"></i>
@@ -1400,7 +1400,7 @@
         </button>
       </div>
 
-      <div class="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+      <div class="p-6 space-y-4 overflow-y-auto flex-1 gantt-scroll">
         <!-- Actieve gebruikerssessie indien ingelogd -->
         <div id="cloudActiveUserBox" class="hidden p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div class="flex items-center gap-2.5">
@@ -1554,7 +1554,7 @@
   </div>
 
   <!-- TOAST NOTIFICATIE -->
-  <div id="toast" role="status" aria-live="polite" aria-atomic="true" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+  <div id="toast" role="status" aria-live="polite" aria-atomic="true" class="fixed bottom-5 right-5 z-[110] transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
     <div class="bg-slate-900 dark:bg-slate-800 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-3 text-xs font-semibold">
       <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-sm"></i>
       <span id="toastText">Opgeslagen</span>
@@ -5280,9 +5280,12 @@
 
       lastModalTriggerEl = document.activeElement;
       modal.classList.remove('hidden');
+      modal.scrollTop = 0;
+      form.scrollTop = 0;
       setTimeout(() => {
+        form.scrollTop = 0;
         const firstFocusable = progressOnly ? document.getElementById('execStatus') : document.getElementById('woNumber');
-        firstFocusable?.focus();
+        firstFocusable?.focus({ preventScroll: true });
       }, 30);
     }
 
