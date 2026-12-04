@@ -1010,25 +1010,45 @@
     </div>
   </div>
 
-  <!-- MODAL: CONTRACTOR WERKALENDERS INSTELLEN -->
+  <!-- MODAL: CONTRACTOR WERKALENDERS INSTELLEN (PER PROJECT) -->
   <div id="calendarsModal" role="dialog" aria-modal="true" aria-label="Contractor Werkkalenders" class="hidden fixed inset-0 z-[90] overflow-y-auto bg-slate-950/75 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4">
     <div class="my-auto bg-white dark:bg-slate-900 rounded-3xl max-w-3xl w-full max-h-[calc(100dvh-2rem)] flex flex-col border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
-      <div class="shrink-0 px-6 py-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center">
+      <div class="shrink-0 px-6 py-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center shrink-0">
             <i class="fa-solid fa-calendar-week text-sm"></i>
           </div>
-          <div>
-            <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Contractor Werkkalenders</h3>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">Stel per contractor het aantal werkdagen per week en uren per werkdag in (bijv. 5×8u, 5×10u of 7×12u)</p>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Contractor Werkkalenders</h3>
+              <span id="calendarsModalProjectBadge" class="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-lg bg-[#00424F] text-[#95D600] border border-[#95D600]/40 truncate max-w-[260px]">
+                <i class="fa-solid fa-folder-open text-[10px]"></i>
+                <span>Turnaround 2026</span>
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Deze kalenders gelden specifiek voor dit project (bijv. 5×8u, 5×10u of 7×12u per contractor)</p>
           </div>
         </div>
-        <button onclick="closeCalendarsModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-800 transition-colors">
+        <button onclick="closeCalendarsModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-800 transition-colors shrink-0">
           <i class="fa-solid fa-xmark text-lg"></i>
         </button>
       </div>
 
       <div class="p-6 space-y-4 overflow-y-auto flex-1 gantt-scroll">
+        <!-- Kopieer kalenders van ander project (indien meerdere projecten beschikbaar) -->
+        <div id="copyCalendarsFromProjectBar" class="hidden flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl bg-[#00424F]/10 dark:bg-[#00424F]/60 border border-[#95D600]/35 text-xs">
+          <div class="flex items-center gap-2 text-slate-700 dark:text-slate-200 font-semibold">
+            <i class="fa-solid fa-copy text-[#95D600]"></i>
+            <span>Overnemen van ander project:</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 flex-1 sm:flex-initial justify-end">
+            <select id="copyCalendarsSourceProjectSelect" class="clean-select h-8 px-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold outline-none cursor-pointer max-w-[230px] truncate"></select>
+            <button type="button" onclick="copyCalendarsFromOtherProject()" class="h-8 px-3 rounded-xl bg-[#00424F] hover:bg-[#065768] text-[#95D600] border border-[#95D600]/40 text-xs font-bold transition-colors shrink-0">
+              Kopieer kalenders
+            </button>
+          </div>
+        </div>
+
         <div class="flex flex-wrap items-end gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
           <div class="flex-1 min-w-[180px]">
             <label for="newCalContractorName" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Contractor / Werkplek toevoegen</label>
@@ -1807,14 +1827,96 @@
       };
     }
 
+    function getProjectCalendarsStorageKey(projectId = null) {
+      const pid = projectId || ((typeof fbRoomPath === 'string' && fbRoomPath) ? fbRoomPath : DEFAULT_PROJECT_ID);
+      return `${CALENDARS_KEY}_${pid}`;
+    }
+
+    function getActiveProjectDisplayName() {
+      const catalog = getAllProjectsCatalog(true);
+      return catalog[fbRoomPath]?.name || fbProjectsMap?.[fbRoomPath]?.name || fbRoomPath || DEFAULT_PROJECT_NAME;
+    }
+
     function openCalendarsModal() {
       document.getElementById('actionMenu').classList.add('hidden');
+      if (!canCurrentUserEdit()) {
+        showToast('Alleen-lezen modus: werkkalenders kunnen alleen door een bewerker worden aangepast', true);
+        return;
+      }
+
+      const projBadge = document.getElementById('calendarsModalProjectBadge');
+      if (projBadge) {
+        projBadge.innerHTML = `<i class="fa-solid fa-folder-open text-[10px]"></i><span>${escapeHTML(getActiveProjectDisplayName())}</span>`;
+      }
+
+      // Vul dropdown om kalenders van een ander project over te nemen
+      const copyBar = document.getElementById('copyCalendarsFromProjectBar');
+      const copySel = document.getElementById('copyCalendarsSourceProjectSelect');
+      if (copyBar && copySel) {
+        const catalog = getAllProjectsCatalog(true);
+        const otherProjects = Object.values(catalog).filter(p => p && p.id && p.id !== fbRoomPath);
+        if (otherProjects.length > 0) {
+          copySel.innerHTML = otherProjects
+            .map(p => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)}${p.archived ? ' (Archief)' : ''}</option>`)
+            .join('');
+          copyBar.classList.remove('hidden');
+          copyBar.classList.add('flex');
+        } else {
+          copyBar.classList.add('hidden');
+          copyBar.classList.remove('flex');
+        }
+      }
+
       renderCalendarsModalList();
       document.getElementById('calendarsModal').classList.remove('hidden');
     }
 
     function closeCalendarsModal() {
       document.getElementById('calendarsModal').classList.add('hidden');
+    }
+
+    async function copyCalendarsFromOtherProject() {
+      if (!canCurrentUserEdit()) return;
+      const copySel = document.getElementById('copyCalendarsSourceProjectSelect');
+      const sourcePid = copySel?.value;
+      if (!sourcePid || sourcePid === fbRoomPath) return;
+
+      const catalog = getAllProjectsCatalog(true);
+      const sourceName = catalog[sourcePid]?.name || sourcePid;
+      let importedCals = null;
+
+      // 1. Probeer eerst live uit Firebase te lezen indien verbonden
+      if (fbDb && fbUser) {
+        try {
+          const snap = await fbDb.ref(`sto_rooms/${sourcePid}/calendars`).once('value');
+          const remoteVal = snap.val();
+          if (remoteVal && typeof remoteVal === 'object') {
+            importedCals = remoteVal;
+          }
+        } catch (_) {}
+      }
+
+      // 2. Val terug op project-specifieke lokale opslag (of legacy key voor standaardproject)
+      if (!importedCals) {
+        try {
+          let raw = localStorage.getItem(getProjectCalendarsStorageKey(sourcePid));
+          if (!raw && sourcePid === DEFAULT_PROJECT_ID) {
+            raw = localStorage.getItem(CALENDARS_KEY);
+          }
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') importedCals = parsed;
+          }
+        } catch (_) {}
+      }
+
+      if (!importedCals) {
+        importedCals = getDefaultContractorCalendars();
+      }
+
+      contractorCalendars = { ...getDefaultContractorCalendars(), ...importedCals };
+      renderCalendarsModalList();
+      showToast(`Kalenders overgenomen van "${sourceName}" — klik op "Kalenders Opslaan" om vast te leggen`);
     }
 
     function getAllKnownContractors() {
@@ -1825,9 +1927,22 @@
       return Array.from(set).sort((a, b) => a.localeCompare(b, 'nl'));
     }
 
+    function removeContractorCalendarRow(encodedName) {
+      if (!canCurrentUserEdit()) return;
+      const name = decodeURIComponent(encodedName);
+      delete contractorCalendars[name];
+      renderCalendarsModalList();
+      const usedByTask = tasks.some(t => (t.contractor || '').trim() === name);
+      showToast(usedByTask
+        ? `Aangepaste kalender voor ${name} gereset naar standaard (5d × 8u)`
+        : `Kalender voor ${name} verwijderd uit dit project`);
+    }
+
     function renderCalendarsModalList() {
       const container = document.getElementById('calendarsListContainer');
       const names = getAllKnownContractors();
+      const usedContractors = new Set(tasks.map(t => (t.contractor || '').trim()).filter(Boolean));
+      const defaultKeys = new Set(Object.keys(getDefaultContractorCalendars()));
 
       if (names.length === 0) {
         container.innerHTML = `<div class="text-xs text-slate-500 p-4 text-center">Geen contractors gevonden. Voeg er hierboven één toe.</div>`;
@@ -1838,10 +1953,15 @@
         const cal = getContractorCalendar(name);
         const weekHours = (Number(cal.daysPerWeek) * Number(cal.hoursPerDay));
         const safeId = `cal_row_${idx}`;
+        const canRemove = !defaultKeys.has(name) || !usedContractors.has(name);
+        const encodedName = encodeURIComponent(name);
         return `
           <div data-cal-name="${escapeHTML(name)}" class="cal-editor-row flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-white dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
             <div class="min-w-[150px] flex-1">
-              <div class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">${escapeHTML(name)}</div>
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">${escapeHTML(name)}</span>
+                ${usedContractors.has(name) ? '<span class="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">Actief in project</span>' : ''}
+              </div>
               <div id="${safeId}_summary" class="text-[11px] font-mono text-indigo-600 dark:text-indigo-400">
                 ${cal.daysPerWeek} dagen/week × ${cal.hoursPerDay}u/dag = ${weekHours}u/week
               </div>
@@ -1869,6 +1989,12 @@
                 <input type="number" min="0" max="23" step="1" value="${cal.startHour}"
                        class="cal-start w-20 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono font-bold outline-none">
               </label>
+
+              ${canRemove ? `
+                <button type="button" onclick="removeContractorCalendarRow('${encodedName}')" title="Verwijder kalenderregel uit dit project" class="mt-4 p-2 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors">
+                  <i class="fa-solid fa-trash-can text-xs"></i>
+                </button>
+              ` : ''}
             </div>
           </div>
         `;
@@ -1885,6 +2011,7 @@
     }
 
     function addNewContractorCalendar() {
+      if (!canCurrentUserEdit()) return;
       const nameInput = document.getElementById('newCalContractorName');
       const name = nameInput.value.trim();
       if (!name) {
@@ -1912,23 +2039,26 @@
         const startHour = Math.min(23, Math.max(0, Number(row.querySelector('.cal-start').value) || 7));
         contractorCalendars[name] = { daysPerWeek, hoursPerDay, startHour };
       });
+      const projName = getActiveProjectDisplayName();
+      recordProjectActivity('Contractor werkkalenders bijgewerkt', projName, 'edit');
       saveCalendars();
       closeCalendarsModal();
       renderAll();
-      showToast('Contractor werkkalenders opgeslagen');
+      showToast(`Contractor werkkalenders opgeslagen voor "${projName}"`);
     }
 
     function resetDefaultCalendars() {
+      if (!canCurrentUserEdit()) return;
       contractorCalendars = getDefaultContractorCalendars();
       saveCalendars();
       renderCalendarsModalList();
       renderAll();
-      showToast('Standaard contractor kalenders hersteld');
+      showToast(`Standaard kalenders hersteld voor "${getActiveProjectDisplayName()}"`);
     }
 
     function saveCalendars(skipCloud = false) {
       try {
-        localStorage.setItem(CALENDARS_KEY, JSON.stringify(contractorCalendars));
+        localStorage.setItem(getProjectCalendarsStorageKey(), JSON.stringify(contractorCalendars));
       } catch (e) {
         console.error(e);
       }
@@ -1939,12 +2069,19 @@
 
     function loadCalendars() {
       try {
-        const raw = localStorage.getItem(CALENDARS_KEY);
-        if (raw) {
-          contractorCalendars = { ...getDefaultContractorCalendars(), ...JSON.parse(raw) };
-        } else {
-          contractorCalendars = getDefaultContractorCalendars();
+        const scopedKey = getProjectCalendarsStorageKey();
+        let raw = localStorage.getItem(scopedKey);
+        if (!raw && fbRoomPath === DEFAULT_PROJECT_ID) {
+          raw = localStorage.getItem(CALENDARS_KEY);
         }
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            contractorCalendars = { ...getDefaultContractorCalendars(), ...parsed };
+            return;
+          }
+        }
+        contractorCalendars = getDefaultContractorCalendars();
       } catch (e) {
         contractorCalendars = getDefaultContractorCalendars();
       }
@@ -7746,6 +7883,8 @@
       fbManageRoleProjectId = newProjectId;
       localStorage.setItem(FIREBASE_ROOM_KEY, newProjectId);
       fbLastPushedHash = '';
+      lastDropdownOrdersSig = '';
+      lastDropdownContractorsSig = '';
       selectedTaskIds.clear();
       lastSelectedRowIndex = null;
       expandedOrders.clear();
@@ -7756,7 +7895,8 @@
       updateCloudHeaderUI('connected', shortUser);
       applyReadOnlyPermissionsUI();
 
-      // Laad lokale cache van dit project (indien aanwezig, anders leeg tot cloud-snapshot binnenkomt)
+      // Laad lokale kalenders & taken van dit project (indien aanwezig, anders standaard/leeg tot cloud-snapshot binnenkomt)
+      loadCalendars();
       loadTasks(newProjectId === DEFAULT_PROJECT_ID);
       renderAll();
 
@@ -8175,6 +8315,7 @@ Alle taken en voortgang blijven veilig bewaard voor jou als eigenaar, maar alle 
         await fbDb.ref(`sto_project_roles/${projectId}`).remove();
         await fbDb.ref(`sto_rooms/${projectId}`).remove();
         localStorage.removeItem(`${STORAGE_KEY}_${projectId}`);
+        localStorage.removeItem(getProjectCalendarsStorageKey(projectId));
         delete fbProjectsMap[projectId];
         renderRoleManagerList();
         showToast(`Gearchiveerd project "${projName}" definitief verwijderd`);
@@ -8657,9 +8798,11 @@ Alle taken en voortgang blijven veilig bewaard voor jou als eigenaar, maar alle 
       try {
         localStorage.removeItem(getProjectStorageKey());
         localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(getProjectCalendarsStorageKey());
       } catch (_) {}
       tasks = [];
       activityLog = [];
+      contractorCalendars = getDefaultContractorCalendars();
       undoHistoryStack = [];
       hasPendingCloudWrite = false;
       updateUndoButtonState();
@@ -8808,6 +8951,7 @@ Alle taken en voortgang blijven veilig bewaard voor jou als eigenaar, maar alle 
         fbManageRoleProjectId = fallbackProj;
         localStorage.setItem(FIREBASE_ROOM_KEY, fallbackProj);
         fbLastPushedHash = '';
+        loadCalendars();
         loadTasks(fallbackProj === DEFAULT_PROJECT_ID);
         attachRealtimeDatabaseListener();
       }
@@ -8819,6 +8963,7 @@ Alle taken en voortgang blijven veilig bewaard voor jou als eigenaar, maar alle 
             fbManageRoleProjectId = fbRoomPath;
             localStorage.setItem(FIREBASE_ROOM_KEY, fbRoomPath);
             fbLastPushedHash = '';
+            loadCalendars();
             loadTasks(fbRoomPath === DEFAULT_PROJECT_ID);
             attachRealtimeDatabaseListener();
           } else {
@@ -9325,8 +9470,10 @@ Alle taken en voortgang blijven veilig bewaard voor jou als eigenaar, maar alle 
 
     window.addEventListener('DOMContentLoaded', () => {
       initTheme();
+      fbRoomPath = localStorage.getItem(FIREBASE_ROOM_KEY) || DEFAULT_PROJECT_ID;
+      fbManageRoleProjectId = fbRoomPath;
       loadCalendars();
-      loadTasks();
+      loadTasks(fbRoomPath === DEFAULT_PROJECT_ID);
       restoreFiltersFromSession();
       const firstTwo = Array.from(new Set(tasks.map(t => t.woNumber))).slice(0, 2);
       firstTwo.forEach(n => expandedOrders.add(n));
